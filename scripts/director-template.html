@@ -213,7 +213,7 @@ function render(){
      <div class="two"><div><h3>Fuerza de venta y mayorista</h3>${table(['Canal','Venta','% de la venta','Factura','Remito','','% mes pasado'],canRows)}</div><div><h3>Por empresa (CUIT) y circuito</h3>${table(['Empresa','Venta','%'],empRows)}</div></div>
      <h3 style="margin-top:16px">Fuerza de venta: cuánto aporta cada vendedor</h3>${table(hd('Fuerza de venta'),vt('Fuerza de venta').map(vRow))}
      <h3 style="margin-top:16px">Mayorista</h3>${table(hd('Mayorista'),vt('Mayorista').map(vRow))}
-     <p class="note">Mayorista = vendedores 76, 38, 50, 18 y 40; el resto es fuerza de venta. El corte factura / remito es por empresa de Gescom (los remitos también salen como FAC-A y FAC-B). Sin los vendedores 1176, 43, 16 y 37. En rojo, vendedores con 30% o más en remito.</p>`;
+     <p class="note">Mayorista = vendedores 76, 38, 50, 18 y 40; el resto es fuerza de venta. El corte factura / remito es por empresa de Gescom (los remitos también salen como FAC-A y FAC-B). Sin los vendedores 1176, 43, 16 y 37, ni el 3 (VACANTE). En rojo, vendedores con 30% o más en remito.</p>`;
   }
 
   // 10 ingresos de dinero

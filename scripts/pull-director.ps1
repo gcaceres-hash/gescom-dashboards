@@ -265,6 +265,7 @@ function Armar-Fv($rows) {
     $r = @{ total=0.0; circ=@{ Factura=0.0; Remito=0.0; Otra=0.0 }; emp=@{}; canal=@{}; vend=@{} }
     foreach ($x in $rows) {
         $v = ([string]$x.ve).TrimStart('0'); $c = Circuito $x.e; $n = [double]$x.n
+        if ($v -eq '3') { continue }   # 30/11: Gisela pidio sacar el vendedor 3 (VACANTE) de esta seccion: no esta correcto
         $k = if ($MAYORISTAS -contains $v) { 'Mayorista' } else { 'Fuerza de venta' }
         $r.total += $n; $r.circ[$c] += $n
         $ek = (CuitEmp $x.e) + " $([char]0xB7) " + $c; $r.emp[$ek] = [double]$r.emp[$ek] + $n
