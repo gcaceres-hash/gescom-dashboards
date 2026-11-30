@@ -43,7 +43,7 @@ function Resolver-Clave {
 # Tableros personales de Gisela (12/10/2026: "que solamente yo pueda entrar"): se cifran con su
 # contrasena personal ("clavePersonal" en panel-config.json o DASHBOARD_PASSWORD_PERSONAL), distinta
 # de la del equipo. Si todavia no la definio, siguen con la clave comun (ver definir-clave.ps1 -Personal).
-$PERSONALES = @("director","objetivos","softys-ic")
+$PERSONALES = @("director","objetivos","softys-ic","tesoreria")
 function Resolver-ClavePersonal {
     if ($env:DASHBOARD_PASSWORD_PERSONAL) { return $env:DASHBOARD_PASSWORD_PERSONAL }
     if ($ConfigPath -and (Test-Path $ConfigPath)) {

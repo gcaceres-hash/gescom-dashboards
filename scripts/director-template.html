@@ -45,6 +45,7 @@
   .kpi .v{font-size:20px;font-weight:700;margin-top:2px;}
   .kpi .s{font-size:12px;color:var(--ink-2);margin-top:2px;}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  .two>div{min-width:0;}
   @media (max-width:900px){ .two{grid-template-columns:1fr;} }
   h3{font-size:13.5px;margin:6px 0 8px;color:var(--ink-2);}
   .tw{overflow-x:auto;}
@@ -68,6 +69,10 @@
   .checks li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hair);}
   .checks li.done span{text-decoration:line-through;color:var(--ink-3);}
   .checks li button{margin-left:auto;border:0;background:none;color:var(--ink-3);cursor:pointer;font-size:16px;}
+  .stack{display:flex;height:26px;border-radius:8px;overflow:hidden;margin:4px 0 6px;background:var(--surface-2);}
+  .stack span{display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;min-width:0;}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink-2);margin-bottom:14px;}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;}
 </style>
 <link rel="stylesheet" href="../tema-claro.css">
 </head>
@@ -77,7 +82,7 @@
     <div>
       <div class="kicker">Lunes 8:00 · uso personal</div>
       <h1>Tablero del Director Comercial</h1>
-      <div class="sub">Los 8 indicadores para empezar la semana con foco: dónde estamos, qué lo explica y qué hacemos distinto. Ventas y objetivos con IVA; margen sobre el neto sin IVA.</div>
+      <div class="sub">Los 10 indicadores para empezar la semana con foco: dónde estamos, qué lo explica y qué hacemos distinto. Ventas y objetivos con IVA; margen sobre el neto sin IVA.</div>
     </div>
     <div class="meta" id="meta"></div>
   </header>
@@ -91,6 +96,8 @@
   <section id="s5"><h2><span class="num" style="background:#6d4fc2">05</span>Pipeline y conversión</h2><p class="q2">¿De dónde vendrá la próxima venta?</p><div id="b5"></div></section>
   <section id="s6"><h2><span class="num" style="background:#0f8b8d">06</span>Canales</h2><p class="q2">¿Dónde estamos ganando o perdiendo?</p><div id="b6"></div></section>
   <section id="s7"><h2><span class="num" style="background:#b7791f">07</span>Forecast</h2><p class="q2">¿Qué tan predecible es el negocio?</p><div id="b7"></div></section>
+  <section id="s9"><h2><span class="num" style="background:#8a5a2b">09</span>Factura y remito</h2><p class="q2">¿Cuánto se vende con factura y cuánto con remito? ¿Cuánto pesa cada canal y cada vendedor?</p><div id="b9"></div></section>
+  <section id="s10"><h2><span class="num" style="background:#2b7a8a">10</span>Ingresos de dinero</h2><p class="q2">¿Cuánta plata entró en el mes y por qué medio?</p><div id="b10"></div></section>
   <section id="s8"><h2><span class="num" style="background:#1f2933">08</span>Ejecución</h2><p class="q2">¿Qué haremos diferente esta semana?</p><div id="b8"></div></section>
 </div>
 
@@ -112,6 +119,7 @@ function kpi(l,v,s){ return `<div class="kpi"><div class="l">${l}</div><div clas
 function bar(frac, mark){ const w=Math.max(0,Math.min(1,frac||0))*100; return `<div class="bar"><i style="width:${w}%"></i>${mark!=null?`<b style="left:${Math.min(100,mark*100)}%"></b>`:''}</div>`; }
 function table(head, rows){ return `<div class="tw"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.join('') || `<tr><td colspan="${head.length}" class="dim">Sin datos.</td></tr>`}</table></div>`; }
 const sub = s => `<div class="dim" style="font-size:11.5px">${esc(s)}</div>`;
+const grupo = (r, n) => ((r.porGrupo||[]).find(x=>x.nombre===n)||{}).importe || 0;
 
 function render(){
   const V=D.ventas, Mg=D.margen, Cl=D.clientes, Pp=D.pipeline, Ca=D.canales, F=D.forecast, per=D.periodo;
@@ -130,6 +138,9 @@ function render(){
     ['s7','07','Forecast','#b7791f', M(F.ritmo5), `cierre al ritmo actual · objetivo ${M(objT)}`, objT ? F.ritmo5>=objT : null],
     ['s8','08','Ejecución','#1f2933', N(D.prioridades.length), 'prioridades para esta semana', null]
   ];
+  const Fc = D.facturacion, In = D.ingresos;
+  if (Fc) cards.push(['s9','09','Factura y remito','#8a5a2b', P(Fc.pctRemito)+' remito', `${M(Fc.remito)} de ${M(Fc.total)}` + (Fc.sin038 ? ` · sin la op. 038: ${P(Fc.sin038.pctRemito)}` : ''), null]);
+  cards.push(['s10','10','Ingresos','#2b7a8a', In ? M(In.actual.total) : '—', In ? `entró en el mes · ${P(div(grupo(In.actual,'Efectivo'),In.actual.total))} en efectivo` : 'se carga en el ciclo de actualización', null]);
   $('#cards').innerHTML = cards.map(([id,n,t1,col,v,d,ok])=>`<a class="card" href="#${id}"><div class="top"><span class="num" style="background:${col}">${n}</span><span class="t">${t1}</span>${ok==null?'':`<span class="pill ${ok?'g':'r'}" style="margin-left:auto">${ok?'bien':'atención'}</span>`}</div><div class="v">${v}</div><div class="d">${d}</div></a>`).join('');
 
   // 1 ventas
@@ -185,6 +196,51 @@ function render(){
     <text x="${pl}" y="${H-8}" font-size="10" fill="#7b8794">día hábil 1</text><text x="${W-pr}" y="${H-8}" font-size="10" text-anchor="end" fill="#7b8794">día hábil ${tot}</text></svg>`;
   $('#b7').innerHTML = `<div class="kpis">${kpi('Forecast al ritmo de los últimos 5 días',M(F.ritmo5),`${M(F.ritmoDiario5)} por día hábil`)}${kpi('Forecast lineal (promedio del mes)',M(F.lineal),'venta del mes ÷ días hábiles × total')}${kpi('Contra el objetivo',objT?pillVs(div(F.ritmo5-objT,objT)):'—',`objetivo ${M(objT)}`)}${kpi('Precisión del forecast',F.errorPrevMismoDia==null?'—':'±'+P(Math.abs(F.errorPrevMismoDia)),`el mes pasado, en este mismo día hábil, el lineal decía ${M(F.fcPrevMismoDia)} y cerró en ${M(F.prevTotal)}`)}</div>
    ${svg}<p class="note">Azul: este mes, acumulado por día hábil (punteado: forecast al ritmo de los últimos 5 días). Gris: el mes pasado. Rojo: objetivo.</p>`;
+
+  // 9 factura y remito
+  if (Fc) {
+    const COLF='#2f6fde', COLR='#b7791f';
+    const stack = (f,r,min=.12) => { const tt=f+r; return `<div class="stack"><span style="width:${div(f,tt)*100}%;background:${COLF}">${div(f,tt)>min?'Factura '+P(div(f,tt)):''}</span><span style="width:${div(r,tt)*100}%;background:${COLR}">${div(r,tt)>min?'Remito '+P(div(r,tt)):''}</span></div>`; };
+    const s38 = Fc.sin038;
+    const canRows = Fc.canales.map(c=>`<tr><td><b>${esc(c.nombre)}</b></td><td>${M(c.venta)}</td><td>${P(c.pctTotal)}</td><td>${M(c.factura)}</td><td>${M(c.remito)}</td><td style="width:22%">${stack(c.factura,c.remito,.3)}</td><td>${P(c.prevPctTotal)}</td></tr>`);
+    const empRows = Fc.empresas.map(e=>`<tr><td>${esc(e.nombre)}</td><td>${M(e.venta)}</td><td>${P(e.pct)}</td></tr>`);
+    const vt = canal => Fc.vendedores.filter(v=>v.canal===canal);
+    const maxC = canal => Math.max(...vt(canal).map(v=>v.pctCanal), .01);
+    const vRow = v => `<tr><td>${esc(v.codigo+' '+(v.nombre||''))}</td><td>${M(v.venta)}</td><td>${P(v.pctTotal)}</td><td><b>${P(v.pctCanal)}</b></td><td style="width:16%">${bar(v.pctCanal/maxC(v.canal))}</td><td>${M(v.factura)}</td><td>${M(v.remito)}</td><td class="${v.pctRemito>=.3?'red':''}">${P(v.pctRemito)}</td></tr>`;
+    const hd = canal => ['Vendedor','Venta','% de toda la venta','% de '+(canal==='Mayorista'?'mayorista':'la fuerza de venta'),'','Con factura','Con remito','% remito'];
+    $('#b9').innerHTML = `<div class="kpis">${kpi('Venta del mes (con IVA)',M(Fc.total),`al ${fdate(per.corte)}, neta de notas de crédito`)}${kpi('Con factura',M(Fc.factura),P(div(Fc.factura,Fc.total))+' de la venta')}${kpi('Con remito',M(Fc.remito),P(Fc.pctRemito)+' de la venta')}${s38?kpi('Remito sin la operación 038',P(s38.pctRemito),`${M(s38.remito)} de ${M(s38.total)} · la op. 038 (${M(s38.venta38)}) es toda remito`):''}${kpi('Mes pasado completo',P(Fc.prevPctRemito)+' remito',`${M(Fc.prevRemito)} de ${M(Fc.prevTotal)}`)}</div>
+     ${stack(Fc.factura,Fc.remito)}<div class="legend"><span><i style="background:${COLF}"></i>Factura (ELEBES S.A. y LAGOPUELO S.A)</span><span><i style="background:${COLR}"></i>Remito (ELEBES pto. 0002 y Empresa LAGOPUELO pto. 0006)</span></div>
+     <div class="two"><div><h3>Fuerza de venta y mayorista</h3>${table(['Canal','Venta','% de la venta','Factura','Remito','','% mes pasado'],canRows)}</div><div><h3>Por empresa (CUIT) y circuito</h3>${table(['Empresa','Venta','%'],empRows)}</div></div>
+     <h3 style="margin-top:16px">Fuerza de venta: cuánto aporta cada vendedor</h3>${table(hd('Fuerza de venta'),vt('Fuerza de venta').map(vRow))}
+     <h3 style="margin-top:16px">Mayorista</h3>${table(hd('Mayorista'),vt('Mayorista').map(vRow))}
+     <p class="note">Mayorista = vendedores 76, 38, 50, 18 y 40; el resto es fuerza de venta. El corte factura / remito es por empresa de Gescom (los remitos también salen como FAC-A y FAC-B). Sin los vendedores 1176, 43, 16 y 37. En rojo, vendedores con 30% o más en remito.</p>`;
+  }
+
+  // 10 ingresos de dinero
+  if (!In) { $('#b10').innerHTML = '<p class="dim">Todavía no se bajaron los ingresos de este mes desde Tesorería de Gescom. Se cargan en cada ciclo de actualización.</p>'; }
+  else {
+    const A = In.actual, Pm = In.prevMismoDia, Pt = In.prevTotal;
+    const prevDe = (lista, nombre) => ((lista||[]).find(x=>x.nombre===nombre)||{}).importe || 0;
+    const COLS = {'Efectivo':'#1f8a4c','NAVE (QR / transferencia Galicia)':'#2f6fde','Transferencia bancaria':'#6d4fc2','Mercado Pago':'#0f8b8d','Cheque de tercero':'#b7791f','E-cheq':'#d0662b'};
+    const col = n => COLS[n] || '#9aa5b1';
+    const fRows = A.porForma.map(f=>`<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${col(f.nombre)};margin-right:6px"></i>${esc(f.nombre)}</td><td>${M(f.importe)}</td><td>${P(div(f.importe,A.total))}</td><td style="width:18%">${bar(div(f.importe,A.porForma[0].importe))}</td><td>${M(prevDe(Pm.porForma,f.nombre))}</td><td>${pillVs(div(f.importe-prevDe(Pm.porForma,f.nombre),prevDe(Pm.porForma,f.nombre)))}</td></tr>`);
+    const stackF = `<div class="stack">${A.porForma.filter(f=>f.importe>0).map(f=>`<span title="${esc(f.nombre)} ${M(f.importe)}" style="width:${div(f.importe,A.total)*100}%;background:${col(f.nombre)}">${div(f.importe,A.total)>.1?esc(f.nombre.split(' (')[0])+' '+P(div(f.importe,A.total)):''}</span>`).join('')}</div>`;
+    const oRows = A.porOrigen.map(o=>{ const det = A.formaPorOrigen.filter(x=>x.nombre.startsWith(o.nombre+'|')).map(x=>x.nombre.split('|')[1].split(' (')[0]+' '+M(x.importe)).join(' · '); return `<tr><td>${esc(o.nombre==='Rendicion de reparto'?'Rendición de reparto (choferes)':'Cobro cargado en caja')}${sub(det)}</td><td>${M(o.importe)}</td><td>${P(div(o.importe,A.total))}</td><td>${M(prevDe(Pm.porOrigen,o.nombre))}</td></tr>`; });
+    const eRows = A.porEmpresa.map(e=>`<tr><td>${esc(e.nombre.replace(' · Otra',''))}</td><td>${M(e.importe)}</td><td>${P(div(e.importe,A.total))}</td><td>${M(prevDe(Pm.porEmpresa,e.nombre))}</td></tr>`);
+    const gRows = (In.grandes||[]).map(g=>`<tr><td>${esc(g.quien||'—')}${sub(g.empresa+' · '+(g.origen==='Rendicion de reparto'?'rendición de reparto':'cobro en caja')+(g.comentario?' · '+g.comentario:''))}</td><td>${fdate(g.fecha)}</td><td>${esc(g.forma.split(' (')[0])}</td><td>${M(g.importe)}</td></tr>`);
+    const dd = In.diario || [], W2=760, H2=200, pl2=46, pb2=26, pt2=10, mx = Math.max(...dd.map(x=>x.importe), 1)*1.08, bw = (W2-pl2-10)/Math.max(dd.length,1);
+    let g2=''; for(let k=0;k<=4;k++){ const v=mx*k/4, yy=H2-pb2-(v/mx)*(H2-pt2-pb2); g2+=`<line x1="${pl2}" x2="${W2-10}" y1="${yy}" y2="${yy}" stroke="#e4e8ee"/><text x="${pl2-6}" y="${yy+4}" font-size="10" text-anchor="end" fill="#7b8794">${Math.round(v/1e6)}M</text>`; }
+    const bars = dd.map((x,i)=>{ const h=(x.importe/mx)*(H2-pt2-pb2); return `<rect x="${pl2+i*bw+2}" y="${H2-pb2-h}" width="${Math.max(bw-4,2)}" height="${h}" rx="2" fill="#2b7a8a"><title>${fdate(x.fecha)}: ${M(x.importe)}</title></rect>${i%2===0?`<text x="${pl2+i*bw+bw/2}" y="${H2-8}" font-size="10" text-anchor="middle" fill="#7b8794">${fdate(x.fecha)}</text>`:''}`; }).join('');
+    const svg2 = `<svg viewBox="0 0 ${W2} ${H2}" width="100%" role="img" aria-label="Plata que entró por día">${g2}${bars}</svg>`;
+    const efe = grupo(A,'Efectivo'), ban = grupo(A,'Banco y billeteras'), che = grupo(A,'Cheques');
+    const gen = new Date(In.generadoEn);
+    $('#b10').innerHTML = `<div class="kpis">${kpi('Plata que entró en el mes',M(A.total),`al ${fdate(In.corte)} · ${N(A.movimientos)} movimientos`)}${kpi('vs mes pasado (mismos días)',pillVs(div(A.total-Pm.total,Pm.total)),`${M(Pm.total)} · mes completo ${M(Pt.total)}`)}${kpi('Efectivo',M(efe),P(div(efe,A.total))+' de lo que entró')}${kpi('Banco y billeteras',M(ban),P(div(ban,A.total))+' · NAVE, transferencias y Mercado Pago')}${kpi('Cheques',M(che),P(div(che,A.total))+' de lo que entró')}${kpi('Cobrado / vendido',P(div(A.total,In.ventaMes)),`entró ${M(A.total)} contra ${M(In.ventaMes)} vendidos con IVA`)}</div>
+     ${stackF}
+     <div class="two" style="margin-top:12px"><div><h3>Por forma de pago (contra los mismos días del mes pasado)</h3>${table(['Forma de pago','Entró','%','','Mes pasado','Var.'],fRows)}</div><div><h3>Por dónde entró</h3>${table(['Origen','Entró','%','Mes pasado'],oRows)}<h3 style="margin-top:14px">Por empresa: cobros de factura y de remito</h3>${table(['Empresa · circuito','Entró','%','Mes pasado'],eRows)}</div></div>
+     <h3 style="margin-top:16px">Plata que entró por día</h3>${svg2}
+     ${gRows.length?`<h3 style="margin-top:10px">Movimientos grandes (más de $20M)</h3>${table(['Quién','Fecha','Forma','Importe'],gRows)}`:''}
+     <p class="note">Fuente: Gescom › Tesorería › Movimientos (rendiciones de reparto + cobros cargados en caja, menos rendiciones anuladas: ${M(In.actual.anulaciones)}). NAVE = cobros por QR y transferencias que entran al Banco Galicia. No incluye lo que entra en El Chirlo (Dux). Bajado el ${gen.toLocaleDateString('es-AR')} a las ${gen.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}; se actualiza en cada ciclo.</p>`;
+  }
 
   // 8 ejecucion
   $('#b8').innerHTML = `<h3>Prioridades que marcan los datos</h3><ul class="prio">${D.prioridades.map(p=>`<li><b>${esc(p.titulo)}</b><span>${esc(p.detalle)}</span></li>`).join('')}</ul>

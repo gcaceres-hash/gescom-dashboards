@@ -253,6 +253,58 @@ $canales = [ordered]@{
         [ordered]@{ codigo=$v; nombre=$(if ($o) { [string]$o.nombre } else { [string]$vendNom[$v] }); canal=$(if ($MAYORISTAS -contains $v) { 'Mayorista' } else { 'Preventa' }); venta=R0 $_.Value.n; ventaPrevMtd=R0 $_.Value.pn; objEq=$(if ($o) { R0 $o.eq } else { $null }); objIdeal=$(if ($o) { R0 $o.ideal } else { $null }) } } | Sort-Object { -[double]$_.venta })
 }
 
+# ---------------- 9: facturacion en factura vs remito, por canal y vendedor (30/11/2026) ----------------
+# Corte por empresa de Gescom (los remitos tambien salen como FAC-A/FAC-B): 1 ELEBES S.A. y 3 LAGOPUELO S.A = factura;
+# 99 ELEBES (pv 0002) y 97 Empresa LAGOPUELO (pv 0006) = remito. Misma venta que el resto del tablero (con IVA, neta de NC).
+Write-Log "Factura vs remito..."
+function Circuito($e) { switch ([string]$e) { '1' { 'Factura' } '3' { 'Factura' } '97' { 'Remito' } '99' { 'Remito' } default { 'Otra' } } }
+function CuitEmp($e) { switch ([string]$e) { '1' { 'ELEBES' } '99' { 'ELEBES' } '3' { 'Lago Puelo' } '97' { 'Lago Puelo' } default { "Empresa $e" } } }
+$fvMes = Invoke-PanelSql "SELECT v.vendedor AS ve, v.empresa AS e, SUM($SIGNO * v.total) AS n FROM ventas v WHERE v.fecha >= '$($ini.ToString('yyyy-MM-dd'))' AND v.fecha <= '$($corte.ToString('yyyy-MM-dd'))' AND COALESCE(v.vendedor,'') NOT IN ($EXCL) GROUP BY v.vendedor, v.empresa"
+$fvPrev = Invoke-PanelSql "SELECT v.vendedor AS ve, v.empresa AS e, SUM($SIGNO * v.total) AS n FROM ventas v WHERE v.fecha >= '$($iniPrev.ToString('yyyy-MM-dd'))' AND v.fecha <= '$($finPrev.ToString('yyyy-MM-dd'))' AND COALESCE(v.vendedor,'') NOT IN ($EXCL) GROUP BY v.vendedor, v.empresa"
+function Armar-Fv($rows) {
+    $r = @{ total=0.0; circ=@{ Factura=0.0; Remito=0.0; Otra=0.0 }; emp=@{}; canal=@{}; vend=@{} }
+    foreach ($x in $rows) {
+        $v = ([string]$x.ve).TrimStart('0'); $c = Circuito $x.e; $n = [double]$x.n
+        $k = if ($MAYORISTAS -contains $v) { 'Mayorista' } else { 'Fuerza de venta' }
+        $r.total += $n; $r.circ[$c] += $n
+        $ek = (CuitEmp $x.e) + " $([char]0xB7) " + $c; $r.emp[$ek] = [double]$r.emp[$ek] + $n
+        if (-not $r.canal[$k]) { $r.canal[$k] = @{ Factura=0.0; Remito=0.0; Otra=0.0 } }; $r.canal[$k][$c] += $n
+        if (-not $r.vend[$v]) { $r.vend[$v] = @{ Factura=0.0; Remito=0.0; Otra=0.0; canal=$k } }; $r.vend[$v][$c] += $n
+    }
+    return $r
+}
+$fa = Armar-Fv $fvMes; $fp = Armar-Fv $fvPrev
+$totCanal = @{}; foreach ($k in $fa.canal.Keys) { $totCanal[$k] = $fa.canal[$k].Factura + $fa.canal[$k].Remito + $fa.canal[$k].Otra }
+$facturacion = [ordered]@{
+    total = R0 $fa.total; factura = R0 $fa.circ.Factura; remito = R0 $fa.circ.Remito; otra = R0 $fa.circ.Otra
+    pctRemito = R4 (Div $fa.circ.Remito $fa.total)
+    prevTotal = R0 $fp.total; prevFactura = R0 $fp.circ.Factura; prevRemito = R0 $fp.circ.Remito; prevPctRemito = R4 (Div $fp.circ.Remito $fp.total)
+    # la operacion especial 038 (Fernet/Gancia de noviembre) es toda remito: se muestra tambien el % sin ella
+    sin038 = $(if ($fa.vend['38']) { $o38 = $fa.vend['38']; $t38 = $o38.Factura + $o38.Remito + $o38.Otra
+        [ordered]@{ venta38=R0 $t38; total=R0 ($fa.total - $t38); remito=R0 ($fa.circ.Remito - $o38.Remito); pctRemito=R4 (Div ($fa.circ.Remito - $o38.Remito) ($fa.total - $t38)) } } else { $null })
+    empresas = @($fa.emp.GetEnumerator() | Sort-Object { -$_.Value } | ForEach-Object { [ordered]@{ nombre=$_.Key; venta=R0 $_.Value; pct=R4 (Div $_.Value $fa.total) } })
+    canales = @('Fuerza de venta','Mayorista' | Where-Object { $fa.canal[$_] } | ForEach-Object {
+        $c = $fa.canal[$_]; $t = $totCanal[$_]; $pc = $fp.canal[$_]; $pt = if ($pc) { $pc.Factura + $pc.Remito + $pc.Otra } else { 0 }
+        [ordered]@{ nombre=$_; venta=R0 $t; factura=R0 $c.Factura; remito=R0 $c.Remito; pctTotal=R4 (Div $t $fa.total); pctRemito=R4 (Div $c.Remito $t); prevVenta=R0 $pt; prevPctTotal=R4 (Div $pt $fp.total) } })
+    vendedores = @($fa.vend.GetEnumerator() | ForEach-Object {
+        $v = $_.Key; $x = $_.Value; $t = $x.Factura + $x.Remito + $x.Otra
+        $o = if ($obj -and $obj.vendedores.$v) { $obj.vendedores.$v } else { $null }
+        [ordered]@{ codigo=$v; nombre=$(if ($o) { [string]$o.nombre } else { [string]$vendNom[$v] }); canal=$x.canal; venta=R0 $t; factura=R0 $x.Factura; remito=R0 $x.Remito
+            pctTotal=R4 (Div $t $fa.total); pctCanal=R4 (Div $t $totCanal[$x.canal]); pctRemito=R4 (Div $x.Remito $t) } } | Where-Object { [double]$_.venta -ne 0 } | Sort-Object { -[double]$_.venta })
+}
+
+# ---------------- 10: plata que entro en el mes (Tesoreria de Gescom, se baja en el ciclo) ----------------
+# scripts/privado/tesoreria/data.json lo arma scripts/extraer-tesoreria.js (Gescom Web > Tesoreria > Movimientos) en cada
+# "actualizame todo"; en el repo va solo cifrado con la clave personal. Si no es del mes en curso, la seccion sale vacia.
+$tesPath = Join-Path $ObjetivosDir "tesoreria/data.json"
+if (-not (Test-Path $tesPath) -and (Test-Path (Join-Path $ObjetivosDir "tesoreria/data.enc.json"))) { & (Join-Path $PSScriptRoot "protect-tableros.ps1") -Modo Descifrar -DocsDir $ObjetivosDir -Tableros tesoreria | Out-Null }
+$ingresos = $null
+if (Test-Path $tesPath) {
+    $tes = [IO.File]::ReadAllText($tesPath, $u8) | ConvertFrom-Json
+    if ($tes.mes -eq $mes) { $ingresos = $tes; $ingresos | Add-Member -Force -NotePropertyName ventaMes -NotePropertyValue (R0 $mtd) }
+    else { Write-Log "AVISO: los ingresos de Tesoreria son de $($tes.mes), no de $mes (correr extraer-tesoreria.js en el ciclo)." }
+}
+
 # ---------------- 8: ejecucion (prioridades armadas con reglas) ----------------
 $prio = @()
 $tiempo = $habTrans / $habTot
@@ -274,6 +326,7 @@ $out = [ordered]@{
     periodo = [ordered]@{ mes=$mes; mesPrev=$mesPrev; corte=$corte.ToString('yyyy-MM-dd'); cortePrev=$cortePrev.ToString('yyyy-MM-dd'); habilesTransc=$habTrans; habilesTotal=$habTot; habilesTotalPrev=$habTotPrev }
     objetivosFuente = $(if ($obj) { [string]$obj.fuente } else { $null })
     ventas = $ventas; margen = $margen; mix = $mix; clientes = $clientesOut; pipeline = $pipeline; canales = $canales; forecast = $forecast; prioridades = $prio
+    facturacion = $facturacion; ingresos = $ingresos
 }
 if (-not (Test-Path $DocsDir)) { New-Item -ItemType Directory -Path $DocsDir -Force | Out-Null }
 [IO.File]::WriteAllText($OutPath, ($out | ConvertTo-Json -Depth 8 -Compress), $u8)
