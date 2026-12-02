@@ -264,7 +264,7 @@ function margen(o){ return o.ventaSinIva ? o.ganancia / o.ventaSinIva : 0; }
 function nivel(m){ return m < .15 ? 'critical' : m < .25 ? 'serious' : m < .32 ? 'warning' : 'good'; }
 function mgChip(o){ const m = margen(o); return `<span class="mg ${nivel(m)}"><span class="sw"></span>${fmtPct(m)}</span>`; }
 function M(){ return DATA.meses[mesKey]; }
-function OBJ(){ const o = (DATA.objetivos||{})[mesKey]; return (o && o.objetivo) || OBJ(); }
+function OBJ(){ const o = (DATA.objetivos||{})[mesKey]; return (o && o.objetivo) || DATA.objetivoMes || 45000000; }
 function EQ(){ const o = (DATA.objetivos||{})[mesKey]; return (o && o.equilibrio) || null; }
 function mesAnterior(){ return MESES.filter(k => k < mesKey).pop() || null; }
 
