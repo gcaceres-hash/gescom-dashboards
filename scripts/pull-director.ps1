@@ -62,6 +62,7 @@ if (-not (Test-Path $objPath)) { & (Join-Path $PSScriptRoot "protect-tableros.ps
 $obj = $null
 if (Test-Path $objPath) { $o = [IO.File]::ReadAllText($objPath, $u8) | ConvertFrom-Json; if ($o.mes -eq $mes) { $obj = $o } }
 if (-not $obj) { Write-Log "AVISO: no hay objetivos cargados para $mes (se muestra sin objetivo)." }
+$etq = $(if ($obj -and $obj.etiquetaEq) { [string]$obj.etiquetaEq } else { 'equilibrio' })
 
 # ---------------- datos ----------------
 # Costo = precio_costo x cantidad, SIN el factor: cuando se vende por bulto (factor > 1) Gescom ya guarda
@@ -311,9 +312,9 @@ $prio = @()
 $tiempo = $habTrans / $habTot
 if ($obj) {
     $falta = [double]$obj.equilibrio - $mtd
-    $prio += [ordered]@{ tipo='ventas'; titulo=("Vender `$" + [math]::Round($ventas.ritmoNecEq/1e6,1) + "M por dia habil para llegar al equilibrio"); detalle=("Hoy el ritmo es `$" + [math]::Round($ventas.ritmoActual/1e6,1) + "M por dia. Faltan `$" + [math]::Round($falta/1e6,0) + "M en $restantes dias habiles.") }
+    $prio += [ordered]@{ tipo='ventas'; titulo=("Vender `$" + [math]::Round($ventas.ritmoNecEq/1e6,1) + "M por dia habil para llegar al objetivo $etq"); detalle=("Hoy el ritmo es `$" + [math]::Round($ventas.ritmoActual/1e6,1) + "M por dia. Faltan `$" + [math]::Round($falta/1e6,0) + "M en $restantes dias habiles.") }
     $brechas = @($margen.proveedores | Where-Object { $_.objEq } | ForEach-Object { [pscustomobject]@{ n=$_.nombre; gap=([double]$_.objEq * $tiempo - [double]$_.venta) } } | Where-Object { $_.gap -gt 0 } | Sort-Object { -$_.gap } | Select-Object -First 3)
-    foreach ($b in $brechas) { $prio += [ordered]@{ tipo='proveedor'; titulo=("$($b.n): `$" + [math]::Round($b.gap/1e6,1) + "M atrasado contra el ritmo del objetivo"); detalle='Es lo que deberia llevar vendido a esta altura del mes para cumplir su objetivo de equilibrio.' } }
+    foreach ($b in $brechas) { $prio += [ordered]@{ tipo='proveedor'; titulo=("$($b.n): `$" + [math]::Round($b.gap/1e6,1) + "M atrasado contra el ritmo del objetivo"); detalle="Es lo que deberia llevar vendido a esta altura del mes para cumplir su objetivo $etq." } }
     $vb = @($canales.vendedores | Where-Object { $_.objEq -and $_.canal -eq 'Preventa' } | ForEach-Object { [pscustomobject]@{ n="$($_.codigo) $($_.nombre)"; av=(Div $_.venta $_.objEq) } } | Sort-Object av | Select-Object -First 5)
     if ($vb.Count) { $prio += [ordered]@{ tipo='vendedores'; titulo='Vendedores con menor avance contra su objetivo'; detalle=(($vb | ForEach-Object { "$($_.n) ($([math]::Round($_.av*100))%)" }) -join ', ') + (" -- el mes va " + [math]::Round($tiempo*100) + "% transcurrido.") } }
 }
@@ -325,7 +326,7 @@ if ($pAnt.masDe7 -gt 0) { $prio += [ordered]@{ tipo='pedidos'; titulo="$($pAnt.m
 $out = [ordered]@{
     generadoEn = (Get-Date).ToString("yyyy-MM-ddTHH:mm:sszzz")
     periodo = [ordered]@{ mes=$mes; mesPrev=$mesPrev; corte=$corte.ToString('yyyy-MM-dd'); cortePrev=$cortePrev.ToString('yyyy-MM-dd'); habilesTransc=$habTrans; habilesTotal=$habTot; habilesTotalPrev=$habTotPrev }
-    objetivosFuente = $(if ($obj) { [string]$obj.fuente } else { $null })
+    objetivosFuente = $(if ($obj) { [string]$obj.fuente } else { $null }); objetivosEtiqueta = $etq
     ventas = $ventas; margen = $margen; mix = $mix; clientes = $clientesOut; pipeline = $pipeline; canales = $canales; forecast = $forecast; prioridades = $prio
     facturacion = $facturacion; ingresos = $ingresos
 }

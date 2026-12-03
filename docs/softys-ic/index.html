@@ -181,7 +181,7 @@ function renderProv(){
 
   // 2 cumplimiento
   const cRows = S.filter(s=>objDe(s)).map(s=>{ const o=objDe(s), c=div(s.venta,o); return filaSem(s,[M(s.venta),M(o),`<span class="${c<0.9?'red':c>=1?'green':''}">${P(c)}</span>`,`<div style="width:140px">${bar(c,0.9)}</div>`]); });
-  B.cumplimiento = objT ? `<div class="kpis">${kpi('Avance del mes',P(av),`${M(A.venta)} de ${M(objT)} (${ESC==='eq'?'equilibrio':'ideal'})`)}${kpi('Tiempo transcurrido',P(tiempo),`${per.habilesTransc} de ${per.habilesTotal} días hábiles`)}${kpi('Ritmo actual / necesario',M(A.venta/per.habilesTransc)+' / '+(restantes>0?M((objT-A.venta)/restantes):'—'),`por día hábil · faltan ${M(Math.max(0,objT-A.venta))}`)}${kpi('Cierre al ritmo actual',M(A.proyeccion),pillVs(div(A.proyeccion-objT,objT))+' contra el objetivo')}</div>
+  B.cumplimiento = objT ? `<div class="kpis">${kpi('Avance del mes',P(av),`${M(A.venta)} de ${M(objT)} (${ESC==='eq'?(D.objetivosEtiqueta||'equilibrio'):'ideal'})`)}${kpi('Tiempo transcurrido',P(tiempo),`${per.habilesTransc} de ${per.habilesTotal} días hábiles`)}${kpi('Ritmo actual / necesario',M(A.venta/per.habilesTransc)+' / '+(restantes>0?M((objT-A.venta)/restantes):'—'),`por día hábil · faltan ${M(Math.max(0,objT-A.venta))}`)}${kpi('Cierre al ritmo actual',M(A.proyeccion),pillVs(div(A.proyeccion-objT,objT))+' contra el objetivo')}</div>
     <h3>Cumplimiento por semana (objetivo del mes repartido por día hábil)</h3>${table(['Semana','Venta','Objetivo','Cumplimiento','Línea negra = 90%'],cRows)}` : `<p class="dim">No hay objetivo de ${NOM} cargado para ${fmes(per.mes)}.</p>`;
 
   // 3 conversion
@@ -261,7 +261,7 @@ function renderRec(){
 cargarDatos('./data.json', { personal: true }).then(data=>{
   D = data;
   const g = new Date(D.generadoEn);
-  $('#meta').innerHTML = `Actualizado <b>${g.toLocaleDateString('es-AR')} ${g.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</b><br>${fmes(D.periodo.mes)} al ${fdate(D.periodo.corte)} · ${D.periodo.habilesTransc}/${D.periodo.habilesTotal} días hábiles<br><span class="esc"><button data-e="eq">Equilibrio</button><button data-e="ideal">Ideal</button></span>`;
+  $('#meta').innerHTML = `Actualizado <b>${g.toLocaleDateString('es-AR')} ${g.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</b><br>${fmes(D.periodo.mes)} al ${fdate(D.periodo.corte)} · ${D.periodo.habilesTransc}/${D.periodo.habilesTotal} días hábiles<br><span class="esc"><button data-e="eq">${(D.objetivosEtiqueta||'equilibrio').replace(/^./,c=>c.toUpperCase())}</button><button data-e="ideal">Ideal</button></span>`;
   document.querySelectorAll('.esc button').forEach(b=>b.onclick=()=>{ ESC=b.dataset.e; try{localStorage.setItem('softys-ic-esc',ESC);}catch(e){} render(); });
   if (CUR !== 'rec' && !D.proveedores[CUR]) CUR = 'softys';
   render();

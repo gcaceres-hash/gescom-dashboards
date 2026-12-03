@@ -73,6 +73,7 @@ if (Test-Path $objPath) {
     $p = $o.proveedores.$ProveedorObjetivo
     if ($p) { $objMes[[string]$o.mes] = @{ eq = [double]$p.eq; ideal = [double]$p.ideal } }
 }
+$etq = $(if ($o -and $o.mes -eq $mes -and $o.etiquetaEq) { [string]$o.etiquetaEq } else { 'equilibrio' })
 if (-not $objMes.ContainsKey($mes)) { Write-Log "AVISO: no hay objetivo de $Nombre para $mes (se muestra sin objetivo)." }
 # objetivo diario: el del mes repartido en sus dias habiles (null si algun dia habil del rango no tiene objetivo)
 function Obj-Rango([datetime]$a, [datetime]$b, [string]$esc) {
@@ -277,7 +278,7 @@ $avance = Div $actual.venta $actual.objEq; $tiempo = $habTrans / $habTot
 $cumplSem = @($completas | Where-Object { $_.objEq } | ForEach-Object { Div $_.venta $_.objEq })
 $bajas = @($cumplSem | Select-Object -Last 2 | Where-Object { $_ -lt 0.9 })
 $alertas.cumplimiento = [ordered]@{ estado = $(if ($null -eq $avance) { 'n' } elseif ($bajas.Count -ge 2 -or (Div $avance $tiempo) -lt 0.9) { 'r' } elseif ((Div $avance $tiempo) -lt 1) { 'a' } else { 'g' })
-    texto = $(if ($null -eq $avance) { 'Sin objetivo cargado para el mes.' } else { "Lleva $(& $pct $avance) del objetivo de equilibrio con $(& $pct $tiempo) del mes." + $(if ($bajas.Count -ge 2) { ' Las dos últimas semanas quedaron debajo del 90%.' } else { '' }) }) }
+    texto = $(if ($null -eq $avance) { 'Sin objetivo cargado para el mes.' } else { "Lleva $(& $pct $avance) del objetivo $etq con $(& $pct $tiempo) del mes." + $(if ($bajas.Count -ge 2) { ' Las dos últimas semanas quedaron debajo del 90%.' } else { '' }) }) }
 
 $convProm = Prom $prev4 'conversion'
 $alertas.conversion = [ordered]@{ estado = $(if (-not $ult -or $null -eq $convProm) { 'n' } elseif ($ult.conversion -lt $convProm - 0.03) { 'r' } elseif ($ult.conversion -lt $convProm) { 'a' } else { 'g' })

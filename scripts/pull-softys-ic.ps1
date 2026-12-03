@@ -17,6 +17,7 @@ param(
 $ErrorActionPreference = "Stop"
 $config = Get-Content $ConfigPath -Raw | ConvertFrom-Json
 $u8 = New-Object System.Text.UTF8Encoding $false
+$etqIC = 'equilibrio'; $objF = Join-Path $PSScriptRoot 'privado/objetivos/data.json'; if (Test-Path $objF) { $oo = [IO.File]::ReadAllText($objF, $u8) | ConvertFrom-Json; if ($oo.etiquetaEq) { $etqIC = [string]$oo.etiquetaEq } }
 function Write-Log($m) { Write-Host "$(Get-Date -Format 'HH:mm:ss')  $m" }
 function Invoke-PanelSql([string]$Sql) {
     $uri = "$($config.baseUrl)/consulta?sql=" + [uri]::EscapeDataString($Sql)
@@ -97,7 +98,7 @@ foreach ($p in $PROVEEDORES) {
         $av = Div $A.venta $A.objEq; $falta = $A.objEq - $A.venta
         if ($falta -gt 0 -and $av -lt $tiempo) {
             $ritmo = $A.venta / $pe.habilesTransc; $nec = if ($rest -gt 0) { $falta / $rest } else { $falta }
-            $rec += Rec $n $(if ((Div $av $tiempo) -lt 0.9) { 'alta' } else { 'media' }) "$($n): faltan $(Mill $falta) para el objetivo de equilibrio" "Lleva $(Pct $av) del objetivo con $(Pct $tiempo) del mes. Vende $(Mill $ritmo) por día hábil y necesita $(Mill $nec) en los $rest días que quedan." "Priorizar en la ruta los clientes de recuperar y venta cruzada de esta solapa; si la brecha es muy grande, negociar con $n una acción de cierre (bonificación por volumen o combo)." $falta
+            $rec += Rec $n $(if ((Div $av $tiempo) -lt 0.9) { 'alta' } else { 'media' }) "$($n): faltan $(Mill $falta) para el objetivo $etqIC" "Lleva $(Pct $av) del objetivo con $(Pct $tiempo) del mes. Vende $(Mill $ritmo) por día hábil y necesita $(Mill $nec) en los $rest días que quedan." "Priorizar en la ruta los clientes de recuperar y venta cruzada de esta solapa; si la brecha es muy grande, negociar con $n una acción de cierre (bonificación por volumen o combo)." $falta
         }
     }
     if ($op.recuperar.clientes -gt 0) {
@@ -120,6 +121,7 @@ $rec = @($rec | Sort-Object @{ Expression = { $orden[$_.prioridad] } }, @{ Expre
 
 $out = [ordered]@{
     generadoEn = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss')
+    objetivosEtiqueta = $etqIC
     periodo = $per
     solapas = @($PROVEEDORES | ForEach-Object { [ordered]@{ clave = $_.clave; nombre = $_.nombre; proveedor = $_.objetivo } })
     proveedores = $datos

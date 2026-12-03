@@ -145,7 +145,7 @@ function render(){
 
   // 1 ventas
   const provRows = Mg.proveedores.filter(p=>obj(p)).slice(0,12).map(p=>{ const o=obj(p), a=div(p.venta,o), gap=p.venta-o*t; return `<tr><td>${esc(p.nombre)}</td><td>${M(p.venta)}</td><td>${M(o)}</td><td>${P(a)}</td><td style="width:22%">${bar(a,t)}</td><td class="${gap<0?'red':'green'}">${M(gap)}</td></tr>`; });
-  $('#b1').innerHTML = `<div class="kpis">${kpi('Venta del mes (con IVA)',M(V.mtd),`al ${fdate(per.corte)} · ${per.habilesTransc} de ${per.habilesTotal} días hábiles`)}${kpi('Objetivo ('+(ESC==='eq'?'equilibrio':'ideal')+')',M(objT),`avance ${P(av)} · tiempo transcurrido ${P(t)}`)}${kpi('vs mes anterior (mismos días hábiles)',pillVs(V.varVsPrev),`${M(V.prevMtd)} al ${fdate(per.cortePrev)}`)}${kpi('Ritmo actual / necesario',M(V.ritmoActual)+' / '+M(ritmoNec),'por día hábil')}${kpi('Forecast al ritmo de los últimos 5 días',M(F.ritmo5),`lineal ${M(F.lineal)}`)}</div>
+  $('#b1').innerHTML = `<div class="kpis">${kpi('Venta del mes (con IVA)',M(V.mtd),`al ${fdate(per.corte)} · ${per.habilesTransc} de ${per.habilesTotal} días hábiles`)}${kpi('Objetivo ('+(ESC==='eq'?(D.objetivosEtiqueta||'equilibrio'):'ideal')+')',M(objT),`avance ${P(av)} · tiempo transcurrido ${P(t)}`)}${kpi('vs mes anterior (mismos días hábiles)',pillVs(V.varVsPrev),`${M(V.prevMtd)} al ${fdate(per.cortePrev)}`)}${kpi('Ritmo actual / necesario',M(V.ritmoActual)+' / '+M(ritmoNec),'por día hábil')}${kpi('Forecast al ritmo de los últimos 5 días',M(F.ritmo5),`lineal ${M(F.lineal)}`)}</div>
    <h3>¿Qué explica la variación? Cada proveedor contra su objetivo</h3>${table(['Proveedor','Vendido','Objetivo','Avance','Línea negra = % del mes transcurrido','Adelanto / atraso'],provRows)}
    <p class="note">"Adelanto / atraso" = lo vendido menos lo que debería llevar a esta altura (objetivo × % del mes transcurrido). Año anterior: la base compartida empieza en agosto 2026, por eso se compara contra el mes anterior.</p>`;
 
@@ -258,7 +258,7 @@ function addTodo(){ const v=$('#tIn').value.trim(); if(!v) return; const l=loadT
 cargarDatos('./data.json', { personal: true }).then(data=>{
   D = data;
   const g = new Date(D.generadoEn);
-  $('#meta').innerHTML = `Actualizado <b>${g.toLocaleDateString('es-AR')} ${g.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</b><br>Mes <b>${D.periodo.mes}</b> al ${fdate(D.periodo.corte)} · ${D.periodo.habilesTransc}/${D.periodo.habilesTotal} días hábiles<br><span class="esc"><button data-e="eq">Equilibrio</button><button data-e="ideal">Ideal</button></span>`;
+  $('#meta').innerHTML = `Actualizado <b>${g.toLocaleDateString('es-AR')} ${g.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</b><br>Mes <b>${D.periodo.mes}</b> al ${fdate(D.periodo.corte)} · ${D.periodo.habilesTransc}/${D.periodo.habilesTotal} días hábiles<br><span class="esc"><button data-e="eq">${(D.objetivosEtiqueta||'equilibrio').replace(/^./,c=>c.toUpperCase())}</button><button data-e="ideal">Ideal</button></span>`;
   document.querySelectorAll('.esc button').forEach(b=>b.onclick=()=>{ ESC=b.dataset.e; try{localStorage.setItem('director-esc',ESC);}catch(e){} render(); });
   render();
 });
