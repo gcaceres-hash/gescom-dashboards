@@ -15,6 +15,16 @@ Todo sale de la base compartida de Lucas (datos-gescom), asi que se actualiza so
   - Clase ABC por proveedor (Pareto de la venta neta de la ventana): A hasta el 80%, B hasta el 95%, C el resto.
   - Compras: ingresos cargados (remitos y facturas de compra, sin notas de credito/debito ni liquidaciones).
 Los parametros (plazos, dias de seguridad, umbrales) se cambian en el propio tablero.
+
+Sugerido de pedido (desde 3/12/2026):
+  - Se excluyen de la venta los vendedores falsos (1176, 43, 16, 37) y las operaciones excepcionales: lineas de
+    los vendedores 038 y 3 de $2M o mas sin IVA (pallets de Gancia/Fernet/Dr Lemon, Higienol). No son demanda que
+    se repita y inflan la venta diaria.
+  - v3 = unidades de los ultimos 30 dias (misma regla) y ventana.dias30 = dias con operacion en esos 30 dias:
+    el tablero usa la venta mas alta entre 90 y 30 dias (tendencia).
+  - q = fraccion de dias sin stock en Digip (digip_analitico, stock_disponible vacio) dentro de la ventana: el
+    tablero divide la venta diaria por (1 - q), con tope en Parametros, porque sin stock no se pudo vender.
+  - params.est = estacionalidad del mes por proveedor (la misma de los objetivos), editable en el tablero.
 #>
 param(
     [string]$ConfigPath = (Join-Path $PSScriptRoot "panel-config.json"),
@@ -26,7 +36,10 @@ param(
     [int]$VentanaDias = 90,
     # Rotacion de inventario: periodo movil. El inventario inicial sale de la foto del stock que este mismo tablero
     # publico hace $RotacionDias dias (historial de git de docs/compras-stock/data.enc.json, descifrado al vuelo).
-    [int]$RotacionDias = 30
+    [int]$RotacionDias = 30,
+    [string[]]$VendedoresExcluidos = @('1176', '43', '16', '37'),
+    [string[]]$VendedoresExcepcionales = @('038', '3'),
+    [double]$NetoExcepcional = 2000000
 )
 $ErrorActionPreference = "Stop"
 $config = Get-Content $ConfigPath -Raw | ConvertFrom-Json
@@ -52,16 +65,27 @@ $desde = if ($w -gt $baseDesde) { $w } else { $baseDesde }
 Write-Log "Ventana de venta: $($desde.ToString('yyyy-MM-dd')) a $($ayer.ToString('yyyy-MM-dd')) (la base empieza el $baseDesdeTxt)"
 $desdeTxt = $desde.ToString("yyyy-MM-dd"); $hastaTxt = $ayer.ToString("yyyy-MM-dd")
 $inicioMes = (Get-Date -Year $hoy.Year -Month $hoy.Month -Day 1).Date.ToString("yyyy-MM-dd")
+$d30Txt = $ayer.AddDays(-29).ToString("yyyy-MM-dd")
+$lista = { param($xs) ($xs | ForEach-Object { "'" + $_ + "'" }) -join ',' }
+$condExcep = "(v.vendedor IN ($(& $lista $VendedoresExcepcionales)) AND i.neto >= $NetoExcepcional)"
+$filtroV = "AND v.vendedor NOT IN ($(& $lista $VendedoresExcluidos)) AND NOT $condExcep"
+# estacionalidad del mes por proveedor (igual que en los objetivos del mes); el tablero la deja editar
+$EST = @{ 12 = @{ 'CEPAS ARGENTINAS S.A' = 1.30; 'ILOLAY' = 1.15; 'GRUPO AYUDIN ARGENTINA S.A' = 1.15; 'GEORGALOS' = 1.15 } }
 
 Write-Log "Descargando catalogo, stock, ventas y compras..."
 $arts = Invoke-PanelSql "SELECT codigo, descripcion, proveedor, unidades_bulto, costo_bulto FROM articulos"
 $provNombre = @{}; foreach ($p in (Invoke-PanelSql "SELECT codigo, nombre FROM proveedores")) { $provNombre[[string]$p.codigo] = [string]$p.nombre }
 $stock = @{}; foreach ($s in (Invoke-PanelSql "SELECT articulo, SUM(cantidad) AS cantidad FROM stock WHERE deposito = 'PRI' GROUP BY articulo")) { $stock[[string]$s.articulo] = [double]$s.cantidad }
-$ventas = Invoke-PanelSql "SELECT i.articulo AS articulo, v.tipo AS tipo, SUM(i.cantidad * i.factor) AS unidades, SUM(i.neto) AS neto, MAX(v.fecha) AS ultima FROM venta_items i JOIN ventas v ON v.id = i.venta_id WHERE v.fecha >= '$desdeTxt' AND v.fecha <= '$hastaTxt' AND v.tipo IN ('VEN','DEB','DEV-RE') GROUP BY i.articulo, v.tipo"
+$ventas = Invoke-PanelSql "SELECT i.articulo AS articulo, v.tipo AS tipo, SUM(i.cantidad * i.factor) AS unidades, SUM(i.neto) AS neto, MAX(v.fecha) AS ultima FROM venta_items i JOIN ventas v ON v.id = i.venta_id WHERE v.fecha >= '$desdeTxt' AND v.fecha <= '$hastaTxt' AND v.tipo IN ('VEN','DEB','DEV-RE') $filtroV GROUP BY i.articulo, v.tipo"
+$v30 = @{}; foreach ($r in (Invoke-PanelSql "SELECT i.articulo AS articulo, SUM(CASE WHEN v.tipo = 'DEV-RE' THEN -1 ELSE 1 END * i.cantidad * i.factor) AS u FROM venta_items i JOIN ventas v ON v.id = i.venta_id WHERE v.fecha >= '$d30Txt' AND v.fecha <= '$hastaTxt' AND v.tipo IN ('VEN','DEB','DEV-RE') $filtroV GROUP BY i.articulo")) { $v30[[string]$r.articulo] = [double]$r.u }
+$exc = (Invoke-PanelSql "SELECT COUNT(*) AS n, SUM(i.neto) AS neto FROM venta_items i JOIN ventas v ON v.id = i.venta_id WHERE v.fecha >= '$desdeTxt' AND v.fecha <= '$hastaTxt' AND v.tipo IN ('VEN','DEB') AND $condExcep")[0]
+$qb = @{}; foreach ($r in (Invoke-PanelSql "SELECT articulo, COUNT(*) AS n, SUM(CASE WHEN stock_disponible IS NULL THEN 1 ELSE 0 END) AS q FROM digip_analitico WHERE dia >= '$desdeTxt' AND dia <= '$hastaTxt' GROUP BY articulo")) { if ([int]$r.n -ge 14) { $qb[[string]$r.articulo] = [math]::Round([double]$r.q / [double]$r.n, 3) } }
 $ultVenta = @{}; foreach ($u in (Invoke-PanelSql "SELECT i.articulo AS articulo, MAX(v.fecha) AS ultima FROM venta_items i JOIN ventas v ON v.id = i.venta_id WHERE v.tipo IN ('VEN','DEB') GROUP BY i.articulo")) { $ultVenta[[string]$u.articulo] = ([string]$u.ultima).Substring(0, 10) }
 $compras = @{}; foreach ($c in (Invoke-PanelSql "SELECT i.articulo AS articulo, MAX(c.carga) AS ultima, SUM(CASE WHEN c.carga >= '$inicioMes' THEN i.cantidad * i.factor ELSE 0 END) AS u_mes FROM compra_items i JOIN compras c ON c.clave = i.compra WHERE c.tipo NOT LIKE 'NCR%' AND c.tipo NOT LIKE 'NDB%' AND c.tipo NOT LIKE 'LIQ%' GROUP BY i.articulo")) { $compras[[string]$c.articulo] = $c }
 $diasOp = Invoke-PanelSql "SELECT fecha, COUNT(*) AS n FROM ventas WHERE tipo = 'VEN' AND fecha >= '$desdeTxt' AND fecha <= '$hastaTxt' GROUP BY fecha"
 $diasBase = @($diasOp | Where-Object { $_.n -ge 50 }).Count
+$dias30 = @($diasOp | Where-Object { $_.n -ge 50 -and ([string]$_.fecha).Substring(0, 10) -ge $d30Txt }).Count
+Write-Log ("Excepcionales fuera de la venta: {0} lineas por {1:N0} sin IVA | ultimos 30 dias: {2} dias con operacion | Digip con historial: {3} articulos" -f $exc.n, [double]$exc.neto, $dias30, $qb.Count)
 Write-Log "Articulos: $($arts.Count) | con stock: $($stock.Count) | filas de venta: $($ventas.Count) | dias con operacion en la base: $diasBase"
 
 $vb = @{}
@@ -147,6 +171,8 @@ foreach ($a in $arts) {
         cm = $(if ($cx) { [math]::Round([double]$cx.u_mes, 3) } else { 0 })
         s0 = $(if ($f0) { [math]::Round($f0[0], 3) } else { 0 }); k0 = $(if ($f0) { [math]::Round($f0[1], 6) } else { [math]::Round($cb / $ubn, 6) })
         vr = [math]::Round($vrU, 3)
+        v3 = $(if ($v30.ContainsKey($cod)) { [math]::Round($v30[$cod], 3) } else { 0 })
+        q = $(if ($qb.ContainsKey($cod)) { $qb[$cod] } else { 0 })
     })
 }
 # clase ABC por proveedor
@@ -161,9 +187,11 @@ $out = [ordered]@{
     generatedAt = (Get-Date).ToString("o")
     fechaCorte = $hoy.ToString("yyyy-MM-dd")
     inicioMes = $inicioMes
-    ventana = [ordered]@{ desde = $(if ($fSup -gt 0) { $ini.ToString("yyyy-MM-dd") } else { $desdeTxt }); hasta = $hastaTxt; diasBase = $diasBase; diasJulio = [math]::Round($supDias, 1); usaJulio = ($fSup -gt 0); diasTotal = [math]::Round($diasBase + $supDias, 1) }
+    ventana = [ordered]@{ desde = $(if ($fSup -gt 0) { $ini.ToString("yyyy-MM-dd") } else { $desdeTxt }); hasta = $hastaTxt; diasBase = $diasBase; diasJulio = [math]::Round($supDias, 1); usaJulio = ($fSup -gt 0); diasTotal = [math]::Round($diasBase + $supDias, 1); dias30 = $dias30
+        excluido = [ordered]@{ lineas = [int]$exc.n; neto = [math]::Round([double]$exc.neto, 0); regla = "vendedores $($VendedoresExcluidos -join ', ') y lineas de los vendedores $($VendedoresExcepcionales -join ' y ') de `$$([math]::Round($NetoExcepcional / 1e6, 1))M o mas sin IVA" } }
     rotacion = $rot
-    params = [ordered]@{ plazo = 7; segA = 7; segB = 5; segC = 2; alto = 60; muyLento = 120; reciente = 30 }
+    params = [ordered]@{ plazo = 7; segA = 7; segB = 5; segC = 2; ciclo = 14; tendencia = 1; quiebres = 1; quiebreMax = 2; alto = 60; muyLento = 120; reciente = 30
+        est = $(if ($EST.ContainsKey($hoy.Month)) { $EST[$hoy.Month] } else { @{} }) }
     proveedores = $prov
     articulos = $filas
 }

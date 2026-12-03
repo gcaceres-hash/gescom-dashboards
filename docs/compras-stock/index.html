@@ -98,8 +98,12 @@
   .pbox{border:1px solid var(--hair);background:var(--surface);padding:14px 16px;}
   .pbox label{display:block;font-size:11.5px;color:var(--ink-2);margin-bottom:8px;line-height:1.4;}
   .pbox input{width:100%;border:1px solid var(--border);background:var(--bg);color:var(--ink);border-radius:4px;padding:8px 10px;font-size:14px;font-family:"IBM Plex Mono",monospace;}
-  .plazos{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 18px;}
+  .plazos{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:8px 18px;}
   .plazos div{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--hair);padding:6px 0;font-size:12.5px;color:var(--ink-2);}
+  .plazos div span:first-child{flex:1;}
+  .plazos .enc{font-family:"IBM Plex Mono",monospace;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3,var(--ink-2));}
+  .plazos .enc span{width:74px;text-align:right;}
+  .plazos .enc span:first-child{width:auto;text-align:left;}
   .plazos input{width:74px;text-align:right;border:1px solid var(--border);background:var(--bg);color:var(--ink);border-radius:4px;padding:5px 8px;font-family:"IBM Plex Mono",monospace;}
 
   footer{margin-top:34px;font-size:11.5px;color:var(--ink-3);border-top:1px solid var(--hair);padding-top:16px;line-height:1.7;}
@@ -127,7 +131,7 @@
   <div id="vista"></div>
 
   <footer>
-    <div><b>Cómo se calcula:</b> <b>venta diaria</b> = unidades vendidas en la ventana (facturas y débitos menos rechazos) ÷ días hábiles con operación; <b>días de stock</b> = stock del depósito principal ÷ venta diaria. A nivel proveedor o categoría los días se calculan <b>a costo</b> (valor del stock ÷ venta diaria a costo) para que productos de distinto tamaño sean comparables. <b>Clase ABC</b> por proveedor sobre la venta neta de la ventana: A = hasta el 80%, B = hasta el 95%, C = el resto. <b>Sugerido</b> = venta diaria × (stock de seguridad + plazo de reposición) − stock, redondeado a bultos; seguridad A/B/C y plazos se cambian en <b>Parámetros</b> (se guardan en este navegador). El costo es el del bulto ÷ unidades del bulto, sin impuestos. En los productos que se pesan las unidades son gramos. <b>Rotación</b> = costo de ventas de los últimos ~30 días ÷ inventario promedio ((inicial + final) ÷ 2, a costo); el inicial es la foto del stock que publicó este tablero al comienzo del período. <b>Días de inventario</b> = días del período ÷ rotación.</div>
+    <div><b>Cómo se calcula:</b> <b>venta diaria</b> = unidades vendidas en la ventana (facturas y débitos menos rechazos) ÷ días hábiles con operación; <b>días de stock</b> = stock del depósito principal ÷ venta diaria. A nivel proveedor o categoría los días se calculan <b>a costo</b> (valor del stock ÷ venta diaria a costo) para que productos de distinto tamaño sean comparables. <b>Clase ABC</b> por proveedor sobre la venta neta de la ventana: A = hasta el 80%, B = hasta el 95%, C = el resto. <b>Sugerido</b> = venta para pedir × (stock de seguridad + plazo de reposición + días de cobertura) − stock, redondeado a bultos. La <b>venta para pedir</b> parte de la venta diaria sin las operaciones excepcionales (pallets puntuales de los vendedores 038 y 3 de $2M o más, y los vendedores que no son reales), la corrige por los días que el producto estuvo sin stock en Digip (no se pudo vender), toma la de los últimos 30 días si es mayor (tendencia) y la multiplica por la estacionalidad del mes del proveedor. Seguridad, plazos, cobertura y estacionalidad se cambian en <b>Parámetros</b> (se guardan en este navegador). El costo es el del bulto ÷ unidades del bulto, sin impuestos. En los productos que se pesan las unidades son gramos. <b>Rotación</b> = costo de ventas de los últimos ~30 días ÷ inventario promedio ((inicial + final) ÷ 2, a costo); el inicial es la foto del stock que publicó este tablero al comienzo del período. <b>Días de inventario</b> = días del período ÷ rotación.</div>
     <div style="margin-top:6px"><b>Límites:</b> el sugerido no descuenta pedidos hechos que todavía no llegaron (no están en la base); los productos de temporada conviene ajustarlos a mano; "sin venta reciente" = no vendió en los últimos días definidos en Parámetros. El historial de compras de la base empieza el 17/5/2026.</div>
     <div style="margin-top:6px">Fuente: base compartida de Lucas (datos-gescom) y el export de ventas de Gescom (categorías). Se actualiza sola todos los días.</div>
   </footer>
@@ -151,14 +155,18 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;
 
 // ---------- parametros ----------
 function cargarParams(){
-  P = Object.assign({}, DATA.params); P.plazos = {};
-  try { const g = JSON.parse(localStorage.getItem(LS) || '{}'); Object.assign(P, g.p || {}); P.plazos = g.plazos || {}; } catch (e) { /* sin almacenamiento: valores por defecto */ }
+  P = Object.assign({ ciclo: 14, tendencia: 1, quiebres: 1, quiebreMax: 2 }, DATA.params); P.plazos = {}; P.ciclos = {}; P.ests = {};
+  try { const g = JSON.parse(localStorage.getItem(LS) || '{}'); Object.assign(P, g.p || {}); P.plazos = g.plazos || {}; P.ciclos = g.ciclos || {}; P.ests = g.ests || {}; } catch (e) { /* sin almacenamiento: valores por defecto */ }
 }
 function guardarParams(){
-  const p = {}; ['plazo','segA','segB','segC','alto','muyLento','reciente'].forEach(k => p[k] = P[k]);
-  try { localStorage.setItem(LS, JSON.stringify({ p, plazos: P.plazos })); } catch (e) { /* no se pudo guardar */ }
+  const p = {}; ['plazo','segA','segB','segC','ciclo','tendencia','quiebres','quiebreMax','alto','muyLento','reciente'].forEach(k => p[k] = P[k]);
+  try { localStorage.setItem(LS, JSON.stringify({ p, plazos: P.plazos, ciclos: P.ciclos, ests: P.ests })); } catch (e) { /* no se pudo guardar */ }
 }
-const plazoDe = prov => (P.plazos[prov] !== undefined && P.plazos[prov] !== '' && !isNaN(Number(P.plazos[prov]))) ? Number(P.plazos[prov]) : P.plazo;
+const valido = (m, k) => m[k] !== undefined && m[k] !== '' && m[k] !== null && !isNaN(Number(m[k]));
+const plazoDe = prov => valido(P.plazos, prov) ? Number(P.plazos[prov]) : P.plazo;
+const cicloDe = prov => valido(P.ciclos, prov) ? Number(P.ciclos[prov]) : P.ciclo;
+const estBase = prov => (DATA.params.est && DATA.params.est[prov]) || 1;
+const estDe = prov => valido(P.ests, prov) ? Number(P.ests[prov]) : estBase(prov);
 
 // ---------- calculo por producto ----------
 function derivar(){
@@ -167,12 +175,16 @@ function derivar(){
     const vd = a.d > 0 ? a.v / a.d : 0;
     const dias = vd > 0 ? a.s / vd : null;
     const seg = a.a === 'A' ? P.segA : a.a === 'B' ? P.segB : a.a === 'C' ? P.segC : 0;
-    const plazo = plazoDe(a.p);
-    const obj = vd * (seg + plazo), falta = Math.max(0, obj - a.s);
+    const plazo = plazoDe(a.p), ciclo = cicloDe(a.p), est = estDe(a.p);
+    // venta para pedir: corrige los dias sin stock (Digip), toma la tendencia de 30 dias si es mayor y aplica la estacionalidad
+    const fq = P.quiebres && a.q > 0 ? 1 / Math.max(1 - a.q, 1 / Math.max(1, P.quiebreMax || 1)) : 1;
+    const d30 = DATA.ventana && DATA.ventana.dias30 || 0, vd30 = d30 > 0 ? Math.max(0, a.v3 || 0) / d30 : 0;
+    const vdP = Math.max(vd * fq, P.tendencia ? vd30 : 0) * est;
+    const obj = vdP * (seg + plazo + ciclo), falta = Math.max(0, obj - a.s);
     const bultos = falta > 0 ? Math.ceil(falta / a.u - 1e-9) : 0;
     const dsv = a.uv ? Math.round((corte - new Date(a.uv + 'T12:00:00')) / 864e5) : null;
     const dsc = a.uc ? Math.round((corte - new Date(a.uc + 'T12:00:00')) / 864e5) : null;
-    const x = Object.assign({}, a, { vd, dias, seg, plazo, obj, falta, bultos, unidPedir: bultos * a.u, importe: bultos * a.u * a.k,
+    const x = Object.assign({}, a, { vd, vd30, vdP, fq, est, dias, seg, plazo, ciclo, obj, falta, bultos, unidPedir: bultos * a.u, importe: bultos * a.u * a.k,
       valor: a.s * a.k, vdCosto: vd * a.k, stockB: a.s / a.u, dsv, dsc, reciente: dsv != null && dsv <= P.reciente });
     x.prio = prioridad(x);
     if (DATA.rotacion) {
@@ -181,6 +193,23 @@ function derivar(){
     }
     return x;
   });
+}
+function detalleVdP(r){
+  const t = ['Venta diaria sin excepcionales: ' + num(r.vd, 1)];
+  if (r.fq > 1.001) t.push('sin stock el ' + pct(r.q, 0) + ' de los días en Digip: × ' + num(r.fq, 2) + ' = ' + num(r.vd * r.fq, 1));
+  if (P.tendencia) t.push('últimos 30 días: ' + num(r.vd30, 1) + (r.vd30 > r.vd * r.fq ? ' (se usa esta)' : ''));
+  if (r.est !== 1) t.push('estacionalidad del mes × ' + num(r.est, 2));
+  return t.join(' · ');
+}
+function textoAjustes(){
+  const t = [];
+  const ex = DATA.ventana && DATA.ventana.excluido;
+  t.push(ex ? `no cuenta ${num(ex.lineas)} líneas excepcionales (${compact(ex.neto)} sin IVA: ${esc(ex.regla)})` : 'es la venta diaria de la ventana');
+  if (P.quiebres) t.push(`se corrige por los días sin stock en Digip (hasta × ${num(P.quiebreMax, 1)})`);
+  if (P.tendencia) t.push('usa la venta de los últimos 30 días si es mayor');
+  const es = DATA.proveedores.filter(p => estDe(p) !== 1);
+  if (es.length) t.push('aplica estacionalidad a ' + es.map(p => esc(p) + ' × ' + num(estDe(p), 2)).join(', '));
+  return t.join('; ');
 }
 function prioridad(x){
   if (!x.reciente) return { t: 'Sin venta reciente', o: 4, c: 'b-old' };
@@ -299,25 +328,26 @@ function vistaPedido(el){
   const chips = [...porProv.entries()].sort((a, b) => b[1].imp - a[1].imp).map(([p, g]) => `<button class="chip ${p === filtroProv ? 'active' : ''}" data-p="${esc(p)}">${esc(p)}<b>${compact(g.imp)}</b></button>`).join('');
   const cols = [
     { k: 'p', l: 'Proveedor' }, { k: 'g', l: 'Categoría' }, { k: 'n', l: 'Producto', cls: () => 'prod', f: r => `<span title="${esc(r.c)} · ${esc(r.n)}">${esc(r.n)}</span>` }, { k: 'a', l: 'Clase' },
-    { k: 'vd', l: 'Venta diaria (u)', n: 1, f: r => num(r.vd, 1) }, { k: 'vdB', l: 'Venta diaria (bultos)', n: 1, sv: r => vdB(r) ?? -1, f: r => vdB(r) == null ? '—' : num(vdB(r), 2) }, { k: 's', l: 'Stock (u)', n: 1, f: r => num(r.s) },
+    { k: 'vd', l: 'Venta diaria (u)', n: 1, f: r => num(r.vd, 1) }, { k: 'vdB', l: 'Venta diaria (bultos)', n: 1, sv: r => vdB(r) ?? -1, f: r => vdB(r) == null ? '—' : num(vdB(r), 2) },
+    { k: 'vdP', l: 'Venta para pedir (u)', n: 1, f: r => `<span title="${esc(detalleVdP(r))}">${num(r.vdP, 1)}</span>` }, { k: 's', l: 'Stock (u)', n: 1, f: r => num(r.s) },
     { k: 'dias', l: 'Días de stock', n: 1, f: r => dias1(r.dias), cls: r => clsDias(r.dias, r.plazo) },
-    { k: 'seg', l: 'Seguridad (días)', n: 1, f: r => num(r.seg) }, { k: 'plazo', l: 'Plazo (días)', n: 1, f: r => num(r.plazo) }, { k: 'obj', l: 'Stock objetivo (u)', n: 1, f: r => num(r.obj) },
+    { k: 'seg', l: 'Seguridad (días)', n: 1, f: r => num(r.seg) }, { k: 'plazo', l: 'Plazo (días)', n: 1, f: r => num(r.plazo) }, { k: 'ciclo', l: 'Cobertura (días)', n: 1, f: r => num(r.ciclo) }, { k: 'obj', l: 'Stock objetivo (u)', n: 1, f: r => num(r.obj) },
     { k: 'bultos', l: 'BULTOS A PEDIR', n: 1, f: r => `<b>${num(r.bultos)}</b>` }, { k: 'unidPedir', l: 'Unidades a pedir', n: 1, f: r => num(r.unidPedir) },
     { k: 'k', l: 'Costo unit.', n: 1, f: r => '$' + num(r.k, 2) }, { k: 'importe', l: 'IMPORTE A COSTO', n: 1, f: r => `<b>${money(r.importe)}</b>` }
   ];
   const sumImp = lista.reduce((a, x) => a + x.importe, 0);
-  const tot = lista.length ? `<tr class="total"><td colspan="11">TOTAL (${num(lista.length)} líneas)</td><td class="num mono">${num(lista.reduce((a, x) => a + x.bultos, 0))}</td><td></td><td></td><td class="num mono">${money(sumImp)}</td></tr>` : '';
+  const tot = lista.length ? `<tr class="total"><td colspan="13">TOTAL (${num(lista.length)} líneas)</td><td class="num mono">${num(lista.reduce((a, x) => a + x.bultos, 0))}</td><td></td><td></td><td class="num mono">${money(sumImp)}</td></tr>` : '';
   const r = tabla('pedido', cols, lista, 'importe', -1, tot, false);
   el.innerHTML = filtros({ extra: `<label class="chk"><input type="checkbox" id="cPedir" ${soloPedir ? 'checked' : ''}> solo lo que hay que pedir</label><label class="chk"><input type="checkbox" id="cRec" ${soloReciente ? 'checked' : ''}> solo con venta en los últimos ${P.reciente} días</label><button class="btn" id="bCsv">Descargar CSV</button>` }) +
-    `<p class="hint">Objetivo = venta diaria × (seguridad A ${P.segA} / B ${P.segB} / C ${P.segC} días + plazo de reposición). Pedido total sugerido: <b>${money(totalImp)}</b> en ${num(totalN)} líneas. Tocá un proveedor para filtrar.</p><div class="chips">${chips}</div>${leyendaDias()}${r.html}`;
+    `<p class="hint">Objetivo = venta para pedir × (seguridad A ${P.segA} / B ${P.segB} / C ${P.segC} días + plazo de reposición + ${P.ciclo} días de cobertura). La venta para pedir ${textoAjustes()}. Pasá el mouse sobre la venta para pedir para ver el detalle. Pedido total sugerido: <b>${money(totalImp)}</b> en ${num(totalN)} líneas. Tocá un proveedor para filtrar.</p><div class="chips">${chips}</div>${leyendaDias()}${r.html}`;
   engancharFiltros(); engancharTabla(el, r.rows, null);
   document.getElementById('cPedir').addEventListener('change', e => { soloPedir = e.target.checked; render(); });
   document.getElementById('cRec').addEventListener('change', e => { soloReciente = e.target.checked; render(); });
   el.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { filtroProv = filtroProv === b.dataset.p ? '' : b.dataset.p; render(); }));
   document.getElementById('bCsv').addEventListener('click', () => {
-    const cab = ['Proveedor','Categoría','Código','Producto','Clase','Venta diaria (u)','Venta diaria (bultos)','Stock (u)','Días de stock','Bultos a pedir','Unid. por bulto','Unidades a pedir','Costo unit.','Importe a costo'];
+    const cab = ['Proveedor','Categoría','Código','Producto','Clase','Venta diaria (u)','Venta diaria (bultos)','Venta para pedir (u)','Stock (u)','Días de stock','Seguridad (días)','Plazo (días)','Cobertura (días)','Bultos a pedir','Unid. por bulto','Unidades a pedir','Costo unit.','Importe a costo'];
     const f = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const filas = r.rows.map(x => [x.p, x.g, x.c, x.n, x.a, x.vd.toFixed(2).replace('.', ','), vdB(x) == null ? '' : vdB(x).toFixed(2).replace('.', ','), String(x.s).replace('.', ','), x.dias == null ? '' : x.dias.toFixed(1).replace('.', ','), x.bultos, x.u, x.unidPedir, x.k.toFixed(2).replace('.', ','), x.importe.toFixed(2).replace('.', ',')].map(f).join(';'));
+    const filas = r.rows.map(x => [x.p, x.g, x.c, x.n, x.a, x.vd.toFixed(2).replace('.', ','), vdB(x) == null ? '' : vdB(x).toFixed(2).replace('.', ','), x.vdP.toFixed(2).replace('.', ','), String(x.s).replace('.', ','), x.dias == null ? '' : x.dias.toFixed(1).replace('.', ','), x.seg, x.plazo, x.ciclo, x.bultos, x.u, x.unidPedir, x.k.toFixed(2).replace('.', ','), x.importe.toFixed(2).replace('.', ',')].map(f).join(';'));
     const blob = new Blob(['﻿' + [cab.map(f).join(';')].concat(filas).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pedido-sugerido-' + DATA.fechaCorte + '.csv'; document.body.appendChild(a); a.click(); a.remove();
   });
@@ -462,15 +492,15 @@ function vistaLento(el){
   engancharFiltros(); engancharTabla(el, r.rows, null);
 }
 function vistaParams(el){
-  const campos = [['plazo','Plazo de reposición por defecto (días entre pedir y recibir)'],['segA','Stock de seguridad productos A (días de venta)'],['segB','Stock de seguridad productos B (días de venta)'],['segC','Stock de seguridad productos C (días de venta)'],['alto','Stock alto: más de (días de stock)'],['muyLento','Venta muy lenta: más de (días de stock)'],['reciente','Venta reciente: vendió en los últimos (días)']];
-  el.innerHTML = `<p class="hint">Estos valores se guardan en este navegador y recalculan todo el tablero. El plazo de reposición es el supuesto que más mueve el pedido sugerido: conviene cargar el real de cada proveedor.</p>
-    <div class="params">${campos.map(([k, l]) => `<div class="pbox"><label for="p_${k}">${l}</label><input id="p_${k}" type="number" min="0" step="1" value="${P[k]}"></div>`).join('')}</div>
-    <h2 style="font-family:'IBM Plex Mono',monospace;font-size:12.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-2);margin:0 0 6px">Plazo de reposición por proveedor (días)</h2>
-    <p class="hint">Vacío = usa el plazo por defecto (${P.plazo}).</p>
-    <div class="plazos">${DATA.proveedores.map(p => `<div><span>${esc(p)}</span><input type="number" min="0" step="1" data-prov="${esc(p)}" placeholder="${P.plazo}" value="${P.plazos[p] !== undefined ? P.plazos[p] : ''}"></div>`).join('')}</div>
+  const campos = [['plazo','Plazo de reposición por defecto (días entre pedir y recibir)'],['ciclo','Cobertura por defecto (días de venta que cubre cada pedido, hasta el próximo)'],['segA','Stock de seguridad productos A (días de venta)'],['segB','Stock de seguridad productos B (días de venta)'],['segC','Stock de seguridad productos C (días de venta)'],['tendencia','Usar la venta de los últimos 30 días si es mayor (1 = sí, 0 = no)'],['quiebres','Corregir la venta por los días sin stock en Digip (1 = sí, 0 = no)'],['quiebreMax','Tope de esa corrección (veces la venta; 2 = como mucho el doble)'],['alto','Stock alto: más de (días de stock)'],['muyLento','Venta muy lenta: más de (días de stock)'],['reciente','Venta reciente: vendió en los últimos (días)']];
+  el.innerHTML = `<p class="hint">Estos valores se guardan en este navegador y recalculan todo el tablero. Lo que más mueve el pedido sugerido son el plazo de reposición y la cobertura: plazo = días entre que pedís y que llega; cobertura = cada cuántos días le pedís a ese proveedor (lo que tiene que durar el pedido hasta el próximo).</p>
+    <div class="params">${campos.map(([k, l]) => `<div class="pbox"><label for="p_${k}">${l}</label><input id="p_${k}" type="number" min="0" step="${k === 'quiebreMax' ? '0.1' : '1'}" value="${P[k]}"></div>`).join('')}</div>
+    <h2 style="font-family:'IBM Plex Mono',monospace;font-size:12.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-2);margin:0 0 6px">Por proveedor: plazo, cobertura y estacionalidad</h2>
+    <p class="hint">Vacío = usa el valor por defecto (plazo ${P.plazo} días, cobertura ${P.ciclo} días). Estacionalidad = cuánto más se vende este mes que lo normal (1 = igual, 1,30 = 30% más); viene cargada con la de los objetivos del mes.</p>
+    <div class="plazos">${[0, 1].map(() => `<div class="enc"><span>Proveedor</span><span>Plazo</span><span>Cobertura</span><span>Estac.</span></div>`).join('')}${DATA.proveedores.map(p => `<div><span>${esc(p)}</span><input type="number" min="0" step="1" data-prov="${esc(p)}" placeholder="${P.plazo}" value="${valido(P.plazos, p) ? P.plazos[p] : ''}" title="Plazo de reposición (días)"><input type="number" min="0" step="1" data-ciclo="${esc(p)}" placeholder="${P.ciclo}" value="${valido(P.ciclos, p) ? P.ciclos[p] : ''}" title="Cobertura (días)"><input type="number" min="0" step="0.05" data-est="${esc(p)}" placeholder="${estBase(p)}" value="${valido(P.ests, p) ? P.ests[p] : ''}" title="Estacionalidad del mes"></div>`).join('')}</div>
     <p style="margin-top:20px"><button class="btn" id="bReset">Restablecer valores originales</button></p>`;
   campos.forEach(([k]) => document.getElementById('p_' + k).addEventListener('change', e => { const v = Number(e.target.value); if (!isNaN(v) && v >= 0) { P[k] = v; guardarParams(); derivar(); renderKPIs(); } }));
-  el.querySelectorAll('input[data-prov]').forEach(i => i.addEventListener('change', () => { if (i.value === '') delete P.plazos[i.dataset.prov]; else P.plazos[i.dataset.prov] = Number(i.value); guardarParams(); derivar(); renderKPIs(); }));
+  [['prov', 'plazos'], ['ciclo', 'ciclos'], ['est', 'ests']].forEach(([d, m]) => el.querySelectorAll(`input[data-${d}]`).forEach(i => i.addEventListener('change', () => { const k = i.dataset[d]; if (i.value === '') delete P[m][k]; else P[m][k] = Number(i.value); guardarParams(); derivar(); renderKPIs(); })));
   document.getElementById('bReset').addEventListener('click', () => { try { localStorage.removeItem(LS); } catch (e) { /* nada */ } cargarParams(); derivar(); renderKPIs(); render(); });
 }
 
@@ -484,7 +514,7 @@ function renderKPIs(){
     { l: 'Stock a costo', v: compact(valor), f: money(valor) + ' · sin impuestos' },
     { l: 'Cobertura total', v: dias1(vdc > 0 ? valor / vdc : null) + ' días', f: 'valor del stock ÷ venta diaria a costo', a: true },
     { l: 'Quiebres', v: num(quiebres.length), f: 'venden y hoy no tienen stock · ' + pct(ventaTotal ? ventaQ / ventaTotal : 0) + ' de la venta (' + compact(ventaQ) + ')', crit: quiebres.length > 0 },
-    { l: 'Pedido sugerido', v: compact(ped.reduce((a, x) => a + x.importe, 0)), f: num(ped.length) + ' líneas a costo · con seguridad A ' + P.segA + ' / B ' + P.segB + ' / C ' + P.segC + ' días' }
+    { l: 'Pedido sugerido', v: compact(ped.reduce((a, x) => a + x.importe, 0)), f: num(ped.length) + ' líneas a costo · seguridad A ' + P.segA + ' / B ' + P.segB + ' / C ' + P.segC + ' + ' + P.ciclo + ' días de cobertura' }
   ];
   document.getElementById('kpiRow').innerHTML = cells.map(c => `<div class="cell"><div class="label">${c.l}</div><div class="value mono ${c.a ? 'amber' : ''} ${c.crit ? 'crit' : ''}">${c.v}</div><div class="foot">${c.f}</div></div>`).join('');
 }
