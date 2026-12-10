@@ -137,7 +137,7 @@ for ($i = 1; $i -lt $lines.Count; $i++) {
     $mesKey = $fecha.ToString("yyyy-MM")
     $totalCalifican++
 
-    if (-not $porMes.ContainsKey($mesKey)) { $porMes[$mesKey] = @{ agg = @{}; inicioMes = (Get-Date -Year $fecha.Year -Month $fecha.Month -Day 1); minFecha = $fecha; maxFecha = $fecha } }
+    if (-not $porMes.ContainsKey($mesKey)) { $porMes[$mesKey] = @{ agg = @{}; dias = @{}; inicioMes = (Get-Date -Year $fecha.Year -Month $fecha.Month -Day 1); minFecha = $fecha; maxFecha = $fecha } }
     $m = $porMes[$mesKey]
     if ($fecha -lt $m.minFecha) { $m.minFecha = $fecha }
     if ($fecha -gt $m.maxFecha) { $m.maxFecha = $fecha }
@@ -164,6 +164,15 @@ for ($i = 1; $i -lt $lines.Count; $i++) {
     $m.agg[$key].ventaConImp += $conImp
     $m.agg[$key].cmv += $cmvItem
     $m.agg[$key].descuentos += $desc
+    # mismo agregado, por dia (desplegable "dia" de la pizarra)
+    $diaKey = $fecha.ToString("yyyy-MM-dd")
+    if (-not $m.dias.ContainsKey($diaKey)) { $m.dias[$diaKey] = @{} }
+    $ad = $m.dias[$diaKey]
+    if (-not $ad.ContainsKey($key)) { $ad[$key] = @{ prov=$prov; fam=$fam; ventaNeta=0.0; ventaConImp=0.0; cmv=0.0; descuentos=0.0 } }
+    $ad[$key].ventaNeta += $neto
+    $ad[$key].ventaConImp += $conImp
+    $ad[$key].cmv += $cmvItem
+    $ad[$key].descuentos += $desc
 }
 Write-Log "Filas leidas: $totalFilas | filas que califican (vendedor no ficticio, no servicio): $totalCalifican"
 if ($productosVariosExcluidos -gt 0) { Write-Log "Excluidas $productosVariosExcluidos lineas 'Productos varios' con costo 0 (neto $productosVariosNeto): no son mercaderia." }
@@ -191,23 +200,10 @@ try {
     Write-Log "Aviso: no se pudo leer el data.json existente, se arranca sin historico previo ($($_.Exception.Message))"
 }
 
-$hoy = (Get-Date).Date
-foreach ($mesKey in $porMes.Keys) {
-    $m = $porMes[$mesKey]
-    $inicioMes = $m.inicioMes
-    $esMesActual = ($inicioMes.Year -eq $hoy.Year -and $inicioMes.Month -eq $hoy.Month)
-    # Un export puede traer renglones sueltos de un mes ya cerrado (ej. el export
-    # del 2/10 traia unos pocos comprobantes del 30/9 por la fecha de entrega) y
-    # pisarian el cierre completo con un parcial (se vio: sept $1.007M -> $3,7M).
-    # Un mes cerrado que ya esta en el historico solo se reemplaza a pedido.
-    if (-not $esMesActual -and $meses.Contains($mesKey) -and -not $SobrescribirMesesCerrados) {
-        Write-Log "Aviso: el archivo trae $($m.maxFecha.ToString('yyyy-MM-dd')) y anteriores de $mesKey, mes ya cerrado en el historico -- se conserva tal cual (usar -SobrescribirMesesCerrados para reemplazarlo)."
-        continue
-    }
-
+function Armar-Proveedores($agg) {
     $porProveedor = @{}
-    foreach ($k in $m.agg.Keys) {
-        $row = $m.agg[$k]
+    foreach ($k in $agg.Keys) {
+        $row = $agg[$k]
         if (-not $porProveedor.ContainsKey($row.prov)) {
             $porProveedor[$row.prov] = @{ ventaNeta=0.0; ventaConImp=0.0; cmv=0.0; descuentos=0.0; familias=@() }
         }
@@ -243,12 +239,38 @@ foreach ($mesKey in $porMes.Keys) {
         cmv = [math]::Round((($proveedoresOut | Measure-Object cmv -Sum).Sum),2)
         descuentos = [math]::Round((($proveedoresOut | Measure-Object descuentos -Sum).Sum),2)
     }
+    return @{ proveedores = @($proveedoresOut | Sort-Object ventaNeta -Descending); totales = $totales }
+}
+
+$hoy = (Get-Date).Date
+foreach ($mesKey in $porMes.Keys) {
+    $m = $porMes[$mesKey]
+    $inicioMes = $m.inicioMes
+    $esMesActual = ($inicioMes.Year -eq $hoy.Year -and $inicioMes.Month -eq $hoy.Month)
+    # Un export puede traer renglones sueltos de un mes ya cerrado (ej. el export
+    # del 2/10 traia unos pocos comprobantes del 30/9 por la fecha de entrega) y
+    # pisarian el cierre completo con un parcial (se vio: sept $1.007M -> $3,7M).
+    # Un mes cerrado que ya esta en el historico solo se reemplaza a pedido.
+    if (-not $esMesActual -and $meses.Contains($mesKey) -and -not $SobrescribirMesesCerrados) {
+        Write-Log "Aviso: el archivo trae $($m.maxFecha.ToString('yyyy-MM-dd')) y anteriores de $mesKey, mes ya cerrado en el historico -- se conserva tal cual (usar -SobrescribirMesesCerrados para reemplazarlo)."
+        continue
+    }
+
+    $arm = Armar-Proveedores $m.agg
+    $totales = $arm.totales
+    $proveedoresOut = $arm.proveedores
+    $diasOut = [ordered]@{}
+    foreach ($d in ($m.dias.Keys | Sort-Object)) {
+        $ad = Armar-Proveedores $m.dias[$d]
+        $diasOut[$d] = [pscustomobject]@{ totales = $ad.totales; proveedores = $ad.proveedores }
+    }
     $mesData = [pscustomobject]@{
         periodoDesde = $inicioMes.ToString("yyyy-MM-dd")
         periodoHasta = $m.maxFecha.ToString("yyyy-MM-dd")
         cerrado = -not $esMesActual
         totales = $totales
         proveedores = @($proveedoresOut | Sort-Object ventaNeta -Descending)
+        dias = $diasOut
     }
     foreach ($k in @($meses.Keys)) {
         if ($k -ne $mesKey -and -not $meses[$k].cerrado) { $meses[$k] | Add-Member -NotePropertyName cerrado -NotePropertyValue $true -Force }

@@ -52,6 +52,10 @@
   .month-tab.active{background:var(--amber);border-color:var(--amber);color:var(--bg);font-weight:700;}
   .month-tab .badge{font-size:9.5px;opacity:.75;margin-left:5px;}
 
+  .day-pick{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:12px;color:var(--ink-3);font-family:"IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.04em;}
+  .day-pick select{font-family:"IBM Plex Mono",monospace;font-size:12.5px;background:var(--surface);color:var(--ink);border:1px solid var(--hair);border-radius:4px;padding:6px 10px;cursor:pointer;min-width:240px;}
+  .day-pick select:focus{outline:1px solid var(--amber);outline-offset:-1px;}
+  .day-pick .chip{color:var(--amber);font-weight:600;}
   .board{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--hair);border:1px solid var(--hair);margin:14px 0 30px;}
   .board .cell{background:var(--bg);padding:18px 20px;}
   .board .cell .label{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);margin-bottom:10px;}
@@ -142,13 +146,14 @@
   </header>
 
   <div class="month-tabs" id="monthTabs"></div>
+  <div class="day-pick" id="dayPick"></div>
 
   <div class="board" id="kpiRow"></div>
 
   <section>
     <div class="sec-head">
       <h2>Quién pesa más</h2>
-      <div class="n">participación sobre la venta neta total del período</div>
+      <div class="n">participación sobre la venta neta total del período (o del día elegido)</div>
     </div>
     <div class="weight-bar" id="weightBar"></div>
     <div class="weight-legend" id="weightLegend"></div>
@@ -209,7 +214,26 @@ function statusFromMargen(m){
 
 let MESES_ORDENADOS = [];
 let currentMonthKey = null;
-function mesData(){ return DATA.meses[currentMonthKey]; }
+let currentDay = null;   // null = todo el mes; si no, 'aaaa-mm-dd' de DATA.meses[mes].dias
+function mesData(){
+  const m = DATA.meses[currentMonthKey];
+  if (currentDay && m.dias && m.dias[currentDay]) return m.dias[currentDay];
+  return m;
+}
+const DIAS_SEM = ['dom','lun','mar','mié','jue','vie','sáb'];
+function renderDayPick(){
+  const m = DATA.meses[currentMonthKey];
+  const el = document.getElementById('dayPick');
+  const dias = m.dias ? Object.keys(m.dias).sort() : [];
+  if (!dias.length){ el.innerHTML = '<span>Detalle por día: disponible desde diciembre 2026</span>'; return; }
+  const opts = ['<option value="">Todo el mes</option>'].concat(dias.map(d => {
+    const f = new Date(d + 'T12:00:00');
+    const t = m.dias[d].totales;
+    return `<option value="${d}" ${d===currentDay?'selected':''}>${DIAS_SEM[f.getDay()]} ${d.slice(8,10)}/${d.slice(5,7)} · ${fmtMoneyCompact(t.ventaNeta)}</option>`;
+  }));
+  el.innerHTML = `<span>Ver día</span><select id="daySelect">${opts.join('')}</select>` + (currentDay ? '<span class="chip">● mostrando un solo día</span>' : '');
+  document.getElementById('daySelect').addEventListener('change', e => { currentDay = e.target.value || null; openProv = null; renderAll(); });
+}
 
 const MESES_NOMBRE = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 function nombreMes(key){
@@ -226,6 +250,7 @@ function renderMonthTabs(){
   }).join('');
   document.querySelectorAll('.month-tab').forEach(btn => btn.addEventListener('click', () => {
     currentMonthKey = btn.getAttribute('data-mes');
+    currentDay = null;
     openProv = null;
     renderAll();
   }));
@@ -360,9 +385,12 @@ document.querySelectorAll('.ticker-head span[data-key]').forEach(s => {
 document.getElementById('searchBox').addEventListener('input', (e) => { searchTerm = e.target.value.trim().toLowerCase(); renderList(); });
 
 function renderAll(){
-  const m = mesData();
-  document.getElementById('periodoText').textContent = m.periodoDesde.split('-').reverse().join('/') + ' – ' + m.periodoHasta.split('-').reverse().join('/') + (m.cerrado ? '' : ' (en curso)');
+  const m = DATA.meses[currentMonthKey];
+  document.getElementById('periodoText').textContent = currentDay
+    ? currentDay.split('-').reverse().join('/') + ' (un día)'
+    : m.periodoDesde.split('-').reverse().join('/') + ' – ' + m.periodoHasta.split('-').reverse().join('/') + (m.cerrado ? '' : ' (en curso)');
   renderMonthTabs();
+  renderDayPick();
   renderKPIs();
   renderWeightBar();
   renderList();
