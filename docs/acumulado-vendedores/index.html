@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acumulado anual</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --surface:#fff; --surface-2:#eef2f6; --ink:#1f2933; --ink-2:#4a5866; --ink-3:#7b8794;
+    --hair:#e4e8ee; --border:#d5dbe3; --accent:#2f6fde; --accent-soft:#e8f0fd;
+    --green:#1f8a4c; --green-soft:#e6f5ec; --red:#c2412d; --red-soft:#fdecea;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:26px 28px 60px;font-size:13px;}
+  .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;}
+  .wrap{max-width:1320px;margin:0 auto;}
+  header.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--hair);padding-bottom:16px;margin-bottom:18px;}
+  h1{font-size:21px;margin:0;font-weight:700;}
+  .sub{color:var(--ink-2);font-size:13px;margin-top:4px;}
+  .meta{text-align:right;font-size:11.5px;color:var(--ink-3);line-height:1.7;}
+  .meta b{color:var(--ink-2);}
+  .meta a{color:var(--accent);text-decoration:none;}
+  .controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:18px;}
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface);}
+  .seg button{border:0;background:none;padding:7px 13px;font:inherit;font-size:12.5px;color:var(--ink-2);cursor:pointer;}
+  .seg button+button{border-left:1px solid var(--border);}
+  .seg button.on{background:var(--accent);color:#fff;font-weight:600;}
+  select,input.search{border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;}
+  input.search{width:220px;}
+  label.lb{font-size:11.5px;color:var(--ink-3);margin-right:4px;}
+  .board{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+  .card{background:var(--surface);border:1px solid var(--hair);border-radius:10px;padding:14px 16px;box-shadow:0 1px 2px rgba(16,24,40,.05);}
+  .card .label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);margin-bottom:8px;}
+  .card .value{font-size:24px;font-weight:700;}
+  .card .foot{font-size:11.5px;color:var(--ink-3);margin-top:4px;}
+  .up{color:var(--green);} .down{color:var(--red);}
+  .movers{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px;}
+  .movers h3{margin:0 0 8px;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;}
+  .movers ol{margin:0;padding:0;list-style:none;}
+  .movers li{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:6px 0;border-bottom:1px solid var(--hair);font-size:12.5px;}
+  .movers li:last-child{border-bottom:0;}
+  .movers li .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .movers li .who small{color:var(--ink-3);}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);margin:0 0 10px;}
+  .tbl-wrap{background:var(--surface);border:1px solid var(--hair);border-radius:10px;overflow:auto;box-shadow:0 1px 2px rgba(16,24,40,.05);}
+  table{border-collapse:collapse;width:100%;}
+  th{position:sticky;top:0;background:var(--surface-2);font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2);font-weight:600;padding:9px 10px;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;}
+  th.sorted{color:var(--accent);}
+  th:first-child{text-align:left;min-width:260px;}
+  td{padding:7px 10px;border-bottom:1px solid var(--hair);vertical-align:top;}
+  td .d{display:block;font-size:10.5px;margin-top:1px;}
+  tr.l0 td{font-weight:600;}
+  tr.l0:hover td,tr.l1:hover td,tr.l2:hover td{background:#f8fafc;}
+  tr.l1 td:first-child{padding-left:30px;font-weight:500;}
+  tr.l2 td:first-child{padding-left:52px;color:var(--ink-2);}
+  tr.l1 td{background:#fbfcfd;} tr.l2 td{background:#f7f9fb;font-size:12.5px;}
+  tr.tot td{background:var(--surface-2);font-weight:700;border-top:2px solid var(--border);}
+  .tg{display:inline-block;width:16px;color:var(--ink-3);cursor:pointer;}
+  .name{cursor:pointer;}
+  td.acum{background:rgba(47,111,222,.04);}
+  .pill{display:inline-block;border-radius:5px;padding:1px 6px;font-size:11.5px;font-weight:600;}
+  .pill.up{background:var(--green-soft);} .pill.down{background:var(--red-soft);}
+  footer{margin-top:26px;font-size:11.5px;color:var(--ink-3);line-height:1.7;border-top:1px solid var(--hair);padding-top:14px;}
+  footer b{color:var(--ink-2);}
+  @media(max-width:900px){.board{grid-template-columns:1fr 1fr;}.movers{grid-template-columns:1fr;}}
+</style>
+<link rel="stylesheet" href="../tema-claro.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 id="titulo">Acumulado anual</h1>
+      <div class="sub" id="subtitulo"></div>
+    </div>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <div class="controls">
+    <div class="seg" id="segMetrica">
+      <button data-v="venta" class="on">Venta con IVA</button><button data-v="cli">Clientes con compra</button>
+    </div>
+    <div><label class="lb" for="selComp">Comparar</label><select id="selComp"></select></div>
+    <div id="boxEmpresa" style="display:none"><label class="lb" for="selEmp">Empresa</label><select id="selEmp"></select></div>
+    <input class="search" id="q" type="search" placeholder="Buscar…">
+    <div class="seg" id="segExp"><button data-v="1">Abrir todo</button><button data-v="0">Cerrar todo</button></div>
+  </div>
+
+  <div class="board" id="kpis"></div>
+
+  <div class="movers">
+    <div class="card"><h3 class="up" id="hUp">Dónde crecimos</h3><ol id="lUp"></ol></div>
+    <div class="card"><h3 class="down" id="hDown">Dónde caímos</h3><ol id="lDown"></ol></div>
+  </div>
+
+  <h2 id="hTabla"></h2>
+  <div class="tbl-wrap"><table id="tabla"></table></div>
+
+  <footer id="pie"></footer>
+</div>
+
+<script src="../gate.js"></script>
+<script>
+const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const S = { met:'venta', comp:null, emp:'', q:'', open:new Set(), sort:'acum', dir:-1 };
+let D = null;
+
+const nm = k => { const [y,m] = k.split('-'); return MES[+m-1]; };
+const dm = s => { const [y,m,d] = s.split('-'); return `${+d}/${+m}`; };
+function money(x){
+  const a = Math.abs(x);
+  if (a >= 1e9) return '$' + (x/1e9).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' mil M';
+  if (a >= 1e6) return '$' + (x/1e6).toLocaleString('es-AR',{maximumFractionDigits:1}) + 'M';
+  if (a >= 1e3) return '$' + Math.round(x/1e3).toLocaleString('es-AR') + ' mil';
+  return '$' + Math.round(x).toLocaleString('es-AR');
+}
+const intf = x => Math.round(x).toLocaleString('es-AR');
+const fmt = x => S.met === 'venta' ? money(x) : intf(x);
+const idx = () => S.met === 'venta' ? 0 : 1;
+const val = (n,k) => (n && n.m && n.m[k]) ? n.m[k][idx()] : 0;
+function pct(a,b){ if (!b) return a ? null : 0; return (a-b)/Math.abs(b); }
+function pctTxt(p){ if (p === null) return 'desde 0'; return (p>0?'+':'') + (p*100).toLocaleString('es-AR',{maximumFractionDigits:0}) + '%'; }
+const cls = p => p === null ? 'up' : p > 0.005 ? 'up' : p < -0.005 ? 'down' : '';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// comparaciones: mes en curso al mismo dia + cada par de meses cerrados
+function comparaciones(){
+  const ms = D.meses, out = [];
+  const act = D.mesActual, corte = D.corte;
+  if (ms.includes(act) && ms.indexOf(act) > 0)
+    out.push({ id:'mtd', a:act, b:'prev', txt:`${nm(act)} al ${dm(corte)} vs ${nm(ms[ms.indexOf(act)-1])} al ${dm(D.prevHasta)}` });
+  for (let i = ms.length-1; i >= 1; i--) {
+    if (ms[i] === act) continue;
+    out.push({ id:ms[i], a:ms[i], b:ms[i-1], txt:`${nm(ms[i])} vs ${nm(ms[i-1])} (meses cerrados)` });
+  }
+  return out;
+}
+const compSel = () => comparaciones().find(c => c.id === S.comp) || comparaciones()[0];
+
+// nodo visible de una fila segun el filtro de empresa (modo vendedores)
+function nodoFila(f){
+  if (D.modo !== 'vendedores' || !S.emp) return f;
+  return (f.emp || []).find(e => e.id === S.emp) || null;
+}
+function hijos(f){
+  if (D.modo === 'empresas') return (f.cats||[]).map(c => ({ n:c.n, node:c, kids:[] }));
+  if (S.emp) { const e = nodoFila(f); return e ? e.cats.map(c => ({ n:c.n, node:c, kids:[] })) : []; }
+  return (f.emp||[]).map(e => ({ n:e.n, node:e, kids:e.cats.map(c => ({ n:c.n, node:c, kids:[] })) }));
+}
+function acum(n){
+  const cerr = D.meses.filter(k => k !== D.mesActual);
+  if (S.met === 'venta') return D.meses.reduce((s,k) => s + val(n,k), 0);
+  const v = cerr.map(k => val(n,k)); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : 0;
+}
+
+function render(){
+  const C = compSel();
+  const emp = D.modo === 'empresas';
+  document.title = emp ? 'Acumulado anual · Empresas' : 'Acumulado anual · Vendedores';
+  document.getElementById('titulo').textContent = document.title;
+  document.getElementById('subtitulo').textContent = emp
+    ? 'Venta y clientes con compra de cada empresa, mes a mes, abierta por categoría'
+    : 'Venta y clientes con compra de cada vendedor, mes a mes, abierta por empresa y categoría';
+  document.getElementById('meta').innerHTML =
+    `Datos hasta el <b>${dm(D.corte)}</b> · actualizado ${new Date(D.generatedAt).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}<br>` +
+    `<a href="../acumulado-${emp?'vendedores':'empresas'}/">Ver por ${emp?'vendedor':'empresa'} →</a>`;
+
+  // KPIs (sobre el total o la empresa filtrada)
+  const T = (D.modo === 'vendedores' && S.emp) ? sumaEmpresa(S.emp) : D.total;
+  const cerr = D.meses.filter(k => k !== D.mesActual);
+  const ultimo = cerr[cerr.length-1], anterior = cerr[cerr.length-2];
+  const kp = [];
+  const vtaAcum = D.meses.reduce((s,k) => s + ((T.m[k]||[0])[0]), 0);
+  kp.push({ l:`Venta acumulada ${D.meses.length ? nm(D.meses[0]) + '–' + nm(D.meses[D.meses.length-1]) : ''}`, v:money(vtaAcum), f:`desde el ${dm(D.baseDesde)} (inicio de la base)` });
+  const pa = pct((T.m[D.mesActual]||[0,0])[0], (T.m.prev||[0,0])[0]);
+  kp.push({ l:`${nm(D.mesActual)} al ${dm(D.corte)} vs mes anterior`, v:`<span class="${cls(pa)}">${pctTxt(pa)}</span>`, f:`${money((T.m[D.mesActual]||[0])[0])} vs ${money((T.m.prev||[0])[0])} al ${dm(D.prevHasta)}` });
+  if (anterior) { const pc = pct((T.m[ultimo]||[0])[0], (T.m[anterior]||[0])[0]);
+    kp.push({ l:`${nm(ultimo)} vs ${nm(anterior)}`, v:`<span class="${cls(pc)}">${pctTxt(pc)}</span>`, f:`${money((T.m[ultimo]||[0])[0])} vs ${money((T.m[anterior]||[0])[0])}` }); }
+  const ca = (T.m[D.mesActual]||[0,0])[1], cp = (T.m.prev||[0,0])[1], pcl = pct(ca,cp);
+  kp.push({ l:`Clientes con compra ${nm(D.mesActual)}`, v:intf(ca), f:`<span class="${cls(pcl)}">${pctTxt(pcl)}</span> vs ${intf(cp)} al ${dm(D.prevHasta)}` });
+  document.getElementById('kpis').innerHTML = kp.map(k => `<div class="card"><div class="label">${k.l}</div><div class="value">${k.v}</div><div class="foot">${k.f}</div></div>`).join('');
+
+  renderMovers(C);
+  renderTabla(C);
+  document.getElementById('pie').innerHTML =
+    `<div><b>Venta</b> = facturas y notas de débito menos devoluciones, <b>con IVA</b> (como los objetivos). Sin los vendedores 1176, 43, 16 y 37.</div>` +
+    `<div><b>Clientes con compra</b> = clientes distintos que compraron en el mes. No se suman entre categorías: un cliente que compra dos categorías cuenta una sola vez en la empresa. En esa vista, la columna del final es el <b>promedio de los meses cerrados</b>.</div>` +
+    `<div><b>Categoría</b> = familia de Gescom; en las empresas que tienen una sola familia (Ilolay, Georgalos…) se usa la línea. ${emp?'':'El vendedor es el que cargó la venta.'}</div>` +
+    `<div>El mes en curso se compara contra el mes anterior hasta el mismo día, para que no pese que está incompleto. La base empieza el ${dm(D.baseDesde)}: por eso el acumulado arranca en agosto.</div>`;
+}
+
+function sumaEmpresa(id){
+  // total exacto de la empresa (clientes distintos sin duplicar entre vendedores)
+  return (D.empresas && D.empresas[id]) || { m:{} };
+}
+
+function renderMovers(C){
+  // a nivel categoria (empresas) o vendedor/vendedor-empresa (vendedores); por diferencia en la metrica elegida
+  const items = [];
+  if (D.modo === 'empresas') {
+    for (const f of D.filas) for (const c of f.cats) items.push({ n:c.n, s:f.n, a:val(c,C.a), b:val(c,C.b) });
+  } else {
+    for (const f of D.filas) {
+      if (S.emp) { const e = nodoFila(f); if (e) items.push({ n:f.n, s:e.n, a:val(e,C.a), b:val(e,C.b) }); }
+      else items.push({ n:f.n, s:'', a:val(f,C.a), b:val(f,C.b) });
+    }
+  }
+  items.forEach(i => i.d = i.a - i.b);
+  const up = items.filter(i => i.d > 0).sort((x,y) => y.d - x.d).slice(0,8);
+  const dn = items.filter(i => i.d < 0).sort((x,y) => x.d - y.d).slice(0,8);
+  const li = i => { const p = pct(i.a,i.b); return `<li><span class="who" title="${esc(i.n)}${i.s?' · '+esc(i.s):''}">${esc(i.n)}${i.s?` <small>· ${esc(i.s)}</small>`:''}</span><span class="num ${cls(p)}">${S.met==='venta'?(i.d>0?'+':'')+money(i.d):(i.d>0?'+':'')+intf(i.d)}</span><span class="num pill ${cls(p)}">${pctTxt(p)}</span></li>`; };
+  const que = D.modo === 'empresas' ? 'categorías' : (S.emp ? 'vendedores en la empresa' : 'vendedores');
+  document.getElementById('hUp').textContent = `Dónde crecimos · ${C.txt}`;
+  document.getElementById('hDown').textContent = `Dónde caímos · ${C.txt}`;
+  document.getElementById('lUp').innerHTML = up.map(li).join('') || `<li>Ningún ${que} creció</li>`;
+  document.getElementById('lDown').innerHTML = dn.map(li).join('') || `<li>Ningún ${que} cayó</li>`;
+}
+
+function celdas(node, C){
+  let h = '';
+  D.meses.forEach((k,i) => {
+    const v = val(node,k);
+    const ref = k === D.mesActual ? val(node,'prev') : (i ? val(node,D.meses[i-1]) : null);
+    let d = '';
+    if (ref !== null && (v || ref)) { const p = pct(v,ref); d = `<span class="d ${cls(p)}">${pctTxt(p)}</span>`; }
+    h += `<td class="num">${v ? fmt(v) : '<span style="color:var(--ink-3)">–</span>'}${d}</td>`;
+  });
+  h += `<td class="num acum">${fmt(acum(node))}</td>`;
+  const a = val(node,C.a), b = val(node,C.b), p = pct(a,b);
+  h += `<td class="num ${cls(p)}">${(a||b) ? (a-b>0?'+':'') + fmt(a-b) : '–'}</td>`;
+  h += `<td class="num">${(a||b) ? `<span class="pill ${cls(p)}">${pctTxt(p)}</span>` : '–'}</td>`;
+  return h;
+}
+
+function renderTabla(C){
+  const emp = D.modo === 'empresas';
+  const cols = [{k:'n',t:emp?'Empresa / categoría':(S.emp?'Vendedor / categoría':'Vendedor / empresa / categoría')}]
+    .concat(D.meses.map(k => ({ k, t: k === D.mesActual ? `${nm(k)} al ${dm(D.corte)}` : nm(k) })))
+    .concat([{k:'acum',t:S.met==='venta'?'Acumulado':'Prom. meses cerrados'},{k:'dif',t:'Diferencia'},{k:'var',t:'Var. %'}]);
+  document.getElementById('hTabla').textContent = `${emp?'Empresas':'Vendedores'} · diferencia y variación: ${C.txt}`;
+  const sk = f => {
+    const n = nodoFila(f); if (!n) return -Infinity;
+    if (S.sort === 'n') return f.n;
+    if (S.sort === 'acum') return acum(n);
+    if (S.sort === 'dif') return val(n,C.a) - val(n,C.b);
+    if (S.sort === 'var') { const p = pct(val(n,C.a), val(n,C.b)); return p === null ? 1e9 : p; }
+    return val(n,S.sort);
+  };
+  const q = S.q.trim().toLowerCase();
+  let filas = D.filas.filter(f => nodoFila(f));
+  if (q) filas = filas.filter(f => f.n.toLowerCase().includes(q) || hijos(f).some(h => h.n.toLowerCase().includes(q) || h.kids.some(k => k.n.toLowerCase().includes(q))));
+  filas.sort((x,y) => { const a = sk(x), b = sk(y); return (a < b ? -1 : a > b ? 1 : 0) * (S.sort === 'n' ? -S.dir : S.dir); });
+  let h = '<thead><tr>' + cols.map(c => `<th data-k="${c.k}" class="${S.sort===c.k?'sorted':''}${c.k==='n'?'':' num'}">${c.t}${S.sort===c.k?(S.dir<0?' ▾':' ▴'):''}</th>`).join('') + '</tr></thead><tbody>';
+  for (const f of filas) {
+    const n = nodoFila(f), ks = hijos(f), id = 'r' + f.id, op = S.open.has(id) || !!q;
+    h += `<tr class="l0"><td><span class="name" data-id="${id}"><span class="tg">${ks.length ? (op?'▾':'▸') : ''}</span>${esc(f.n)}</span></td>${celdas(n,C)}</tr>`;
+    if (!op) continue;
+    for (const k of ks) {
+      const id2 = id + '|' + k.n, op2 = S.open.has(id2) || (!!q && k.kids.some(x => x.n.toLowerCase().includes(q)));
+      h += `<tr class="l1"><td><span class="name" data-id="${esc(id2)}"><span class="tg">${k.kids.length ? (op2?'▾':'▸') : ''}</span>${esc(k.n)}</span></td>${celdas(k.node,C)}</tr>`;
+      if (op2) for (const z of k.kids) h += `<tr class="l2"><td>${esc(z.n)}</td>${celdas(z.node,C)}</tr>`;
+    }
+  }
+  const T = (D.modo === 'vendedores' && S.emp) ? sumaEmpresa(S.emp) : D.total;
+  h += `<tr class="tot"><td>Total${(D.modo==='vendedores'&&S.emp)?' de la empresa':''}</td>${celdas(T,C)}</tr></tbody>`;
+  document.getElementById('tabla').innerHTML = h;
+}
+
+function wire(){
+  const comps = comparaciones(); S.comp = comps[0] && comps[0].id;
+  document.getElementById('selComp').innerHTML = comps.map(c => `<option value="${c.id}">${c.txt}</option>`).join('');
+  document.getElementById('selComp').onchange = e => { S.comp = e.target.value; render(); };
+  if (D.modo === 'vendedores') {
+    const tot = {};
+    for (const f of D.filas) for (const e of (f.emp||[])) { tot[e.id] = tot[e.id] || { n:e.n, v:0 }; tot[e.id].v += D.meses.reduce((s,k)=>s+((e.m[k]||[0])[0]),0); }
+    const op = Object.entries(tot).sort((a,b) => b[1].v - a[1].v);
+    document.getElementById('boxEmpresa').style.display = '';
+    document.getElementById('selEmp').innerHTML = '<option value="">Todas</option>' + op.map(([id,o]) => `<option value="${id}">${esc(o.n)}</option>`).join('');
+    document.getElementById('selEmp').onchange = e => { S.emp = e.target.value; S.open.clear(); render(); };
+  }
+  document.querySelectorAll('#segMetrica button').forEach(b => b.onclick = () => {
+    S.met = b.dataset.v; document.querySelectorAll('#segMetrica button').forEach(x => x.classList.toggle('on', x === b)); render(); });
+  document.querySelectorAll('#segExp button').forEach(b => b.onclick = () => {
+    S.open.clear();
+    if (b.dataset.v === '1') for (const f of D.filas) { const id = 'r'+f.id; S.open.add(id); if (D.modo === 'vendedores' && !S.emp) for (const k of hijos(f)) S.open.add(id+'|'+k.n); }
+    render(); });
+  document.getElementById('q').oninput = e => { S.q = e.target.value; render(); };
+  document.getElementById('tabla').onclick = e => {
+    const th = e.target.closest('th');
+    if (th) { const k = th.dataset.k; if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = -1; } render(); return; }
+    const t = e.target.closest('.name'); if (!t) return;
+    const id = t.dataset.id; S.open.has(id) ? S.open.delete(id) : S.open.add(id); render();
+  };
+}
+
+cargarDatos('./data.json').then(d => { D = d; wire(); render(); }).catch(err => {
+  document.getElementById('kpis').innerHTML = `<div class="card" style="grid-column:1/-1"><div class="label">Error cargando datos</div><div class="value" style="font-size:15px;color:var(--red)">No se pudo leer data.json (${esc(err.message)}).</div></div>`;
+});
+</script>
+</body>
+</html>

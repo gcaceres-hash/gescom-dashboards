@@ -33,3 +33,7 @@ docs/director/data.json
 # ELEBES (El Chirlo Mayorista, ERP Dux): exportes en claro y datos del tablero
 scripts/elebes/exportes/
 docs/elebes/data.json
+
+# Acumulado anual (empresas y vendedores)
+docs/acumulado-empresas/data.json
+docs/acumulado-vendedores/data.json
