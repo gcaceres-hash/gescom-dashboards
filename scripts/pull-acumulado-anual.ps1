@@ -85,34 +85,38 @@ function Rango($k) { $a = $periodos[$k]; return "v.fecha >= '$($a[0].ToString('y
 function Nodo { return [ordered]@{ m = [ordered]@{} } }
 function Poner($nodo, $k, $t, $cl) { $nodo.m[$k] = @((R0 $t), [int]$cl) }
 
-# --- 3) empresas (todas las ventas sin vendedores falsos) ---
-$emp = @{}; $tot = Nodo
-foreach ($k in $periodos.Keys) {
-    Write-Log "Empresas $k..."
-    $w = "$(Rango $k) AND COALESCE(v.vendedor,'') NOT IN ($EXCL)"
-    foreach ($r in (Invoke-PanelSql "SELECT $PROV AS p, $CAT AS c, SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w GROUP BY 1,2")) {
-        $p = [string]$r.p; if (-not $emp.ContainsKey($p)) { $emp[$p] = Nodo; $emp[$p].cats = @{} }
-        $c = [string]$r.c; if (-not $emp[$p].cats.ContainsKey($c)) { $emp[$p].cats[$c] = Nodo }
-        Poner $emp[$p].cats[$c] $k $r.t $r.cl
+# --- 3) consultas ---
+# Para cuidar el tope de 300 consultas por hora de la base: los totales se piden agrupados por mes en una
+# sola consulta (bloque "meses") y otra para el mes anterior al mismo dia (bloque "prev"). Solo el detalle
+# vendedor x empresa x categoria se pide mes por mes, porque agrupado por mes pasaria las 20000 filas.
+$iniMeses = $periodos[$meses[0]][0].ToString('yyyy-MM-dd'); $finMeses = $periodos[$meses[-1]][1].ToString('yyyy-MM-dd')
+$bloques = @(
+    @{ mk = "substr(v.fecha,1,7)"; w = "v.fecha >= '$iniMeses' AND v.fecha < '$finMeses'" },
+    @{ mk = "'prev'"; w = (Rango 'prev') }
+)
+function Nodo-Emp($p) { if (-not $script:emp.ContainsKey($p)) { $script:emp[$p] = Nodo; $script:emp[$p].cats = @{} }; return $script:emp[$p] }
+function Nodo-Ven($ve) { if (-not $script:ven.ContainsKey($ve)) { $script:ven[$ve] = Nodo; $script:ven[$ve].emp = @{} }; return $script:ven[$ve] }
+function Nodo-VenEmp($ve, $p) { $n = Nodo-Ven $ve; if (-not $n.emp.ContainsKey($p)) { $n.emp[$p] = Nodo; $n.emp[$p].cats = @{} }; return $n.emp[$p] }
+$emp = @{}; $tot = Nodo; $ven = @{}; $totV = Nodo
+foreach ($b in $bloques) {
+    Write-Log "Empresas y vendedores (bloque $($b.mk))..."
+    $w = "$($b.w) AND COALESCE(v.vendedor,'') NOT IN ($EXCL)"
+    foreach ($r in (Invoke-PanelSql "SELECT $($b.mk) AS k, $PROV AS p, $CAT AS c, SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w GROUP BY 1,2,3")) {
+        $e = Nodo-Emp ([string]$r.p); $c = [string]$r.c; if (-not $e.cats.ContainsKey($c)) { $e.cats[$c] = Nodo }
+        Poner $e.cats[$c] ([string]$r.k) $r.t $r.cl
     }
-    foreach ($r in (Invoke-PanelSql "SELECT $PROV AS p, SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w GROUP BY 1")) { Poner $emp[[string]$r.p] $k $r.t $r.cl }
-    $r = (Invoke-PanelSql "SELECT SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w")[0]; Poner $tot $k $r.t $r.cl
+    foreach ($r in (Invoke-PanelSql "SELECT $($b.mk) AS k, $PROV AS p, SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w GROUP BY 1,2")) { Poner (Nodo-Emp ([string]$r.p)) ([string]$r.k) $r.t $r.cl }
+    foreach ($r in (Invoke-PanelSql "SELECT $($b.mk) AS k, SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w GROUP BY 1")) { Poner $tot ([string]$r.k) $r.t $r.cl; Poner $totV ([string]$r.k) $r.t $r.cl }
+    foreach ($r in (Invoke-PanelSql "SELECT $($b.mk) AS k, COALESCE(v.vendedor,'') AS ve, $PROV AS p, SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w GROUP BY 1,2,3")) { Poner (Nodo-VenEmp ([string]$r.ve) ([string]$r.p)) ([string]$r.k) $r.t $r.cl }
+    foreach ($r in (Invoke-PanelSql "SELECT $($b.mk) AS k, COALESCE(v.vendedor,'') AS ve, SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w GROUP BY 1,2")) { Poner (Nodo-Ven ([string]$r.ve)) ([string]$r.k) $r.t $r.cl }
 }
-
-# --- 4) vendedores ---
-$ven = @{}; $totV = Nodo
 foreach ($k in $periodos.Keys) {
-    Write-Log "Vendedores $k..."
+    Write-Log "Vendedores por categoria $k..."
     $w = "$(Rango $k) AND COALESCE(v.vendedor,'') NOT IN ($EXCL)"
     foreach ($r in (Invoke-PanelSql "SELECT COALESCE(v.vendedor,'') AS ve, $PROV AS p, $CAT AS c, SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w GROUP BY 1,2,3")) {
-        $ve = [string]$r.ve; if (-not $ven.ContainsKey($ve)) { $ven[$ve] = Nodo; $ven[$ve].emp = @{} }
-        $p = [string]$r.p; if (-not $ven[$ve].emp.ContainsKey($p)) { $ven[$ve].emp[$p] = Nodo; $ven[$ve].emp[$p].cats = @{} }
-        $c = [string]$r.c; if (-not $ven[$ve].emp[$p].cats.ContainsKey($c)) { $ven[$ve].emp[$p].cats[$c] = Nodo }
-        Poner $ven[$ve].emp[$p].cats[$c] $k $r.t $r.cl
+        $n = Nodo-VenEmp ([string]$r.ve) ([string]$r.p); $c = [string]$r.c; if (-not $n.cats.ContainsKey($c)) { $n.cats[$c] = Nodo }
+        Poner $n.cats[$c] $k $r.t $r.cl
     }
-    foreach ($r in (Invoke-PanelSql "SELECT COALESCE(v.vendedor,'') AS ve, $PROV AS p, SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w GROUP BY 1,2")) { Poner $ven[[string]$r.ve].emp[[string]$r.p] $k $r.t $r.cl }
-    foreach ($r in (Invoke-PanelSql "SELECT COALESCE(v.vendedor,'') AS ve, SUM($SIGNO * i.total) AS t, $CLI AS cl $FROM WHERE $w GROUP BY 1")) { Poner $ven[[string]$r.ve] $k $r.t $r.cl }
-    Poner $totV $k ($tot.m[$k][0]) ($tot.m[$k][1])
 }
 
 # --- 5) armar salida ---
