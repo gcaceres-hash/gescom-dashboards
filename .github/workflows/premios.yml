@@ -1,0 +1,45 @@
+name: Premios vendedores y supervisores
+
+on:
+  schedule:
+    - cron: "25 11 * * 1-6"
+    - cron: "25 19 * * 1-6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Escribir panel-config.json desde el secret
+        shell: bash
+        run: echo '${{ secrets.PANEL_CONFIG }}' > scripts/panel-config.json
+
+      - name: Correr pull-premios.ps1 (descifra el esquema si hace falta)
+        shell: pwsh
+        run: ./scripts/pull-premios.ps1
+
+      - name: Cifrar datos antes de publicar
+        shell: pwsh
+        run: ./scripts/protect-tableros.ps1 -Modo Cifrar -Tableros premios
+
+      - name: Publicar cambios (commit + push a docs/premios)
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/premios
+          git diff --cached --quiet || git commit -m "Actualiza Premios vendedores y supervisores"
+          for i in 1 2 3 4 5; do
+            if git push; then
+              break
+            fi
+            echo "Push rechazado (el repo avanzo mientras corria) -- reintentando ($i)..."
+            git fetch origin
+            git merge origin/main -X ours -m "Merge automatico" --no-edit
+            sleep 5
+          done

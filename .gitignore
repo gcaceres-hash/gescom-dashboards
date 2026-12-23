@@ -37,3 +37,6 @@ docs/elebes/data.json
 # Acumulado anual (empresas y vendedores)
 docs/acumulado-empresas/data.json
 docs/acumulado-vendedores/data.json
+
+# Premios de la fuerza de venta (personal)
+docs/premios/data.json

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premios · Fuerza de venta y supervisores</title>
+<style>
+  :root{--bg:#f5f7fa;--surface:#fff;--surface-2:#eef2f6;--ink:#1f2933;--ink-2:#4a5866;--ink-3:#7b8794;--hair:#e4e8ee;--border:#d5dbe3;--accent:#2f6fde;--accent-soft:#e8f0fd;--green:#1f8a4c;--green-soft:#e6f5ec;--red:#c2412d;--red-soft:#fdecea;}
+  *{box-sizing:border-box;} html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;padding:26px 28px 60px;font-size:13px;}
+  .wrap{max-width:1480px;margin:0 auto;}
+  header.top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--hair);padding-bottom:16px;margin-bottom:18px;}
+  h1{font-size:21px;margin:0;} .sub{color:var(--ink-2);margin-top:4px;}
+  .meta{text-align:right;font-size:11.5px;color:var(--ink-3);line-height:1.7;}
+  .controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:18px;}
+  .controls .lb{font-size:11.5px;color:var(--ink-3);margin-right:4px;}
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface);}
+  .seg button{border:0;background:none;padding:7px 13px;font:inherit;font-size:12.5px;color:var(--ink-2);cursor:pointer;}
+  .seg button+button{border-left:1px solid var(--border);} .seg button.on{background:var(--accent);color:#fff;font-weight:600;}
+  select,input{border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 10px;font:inherit;font-size:12.5px;}
+  .kp{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+  .card{background:var(--surface);border:1px solid var(--hair);border-radius:10px;padding:14px 16px;box-shadow:0 1px 2px rgba(16,24,40,.05);}
+  .card .label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);margin-bottom:8px;}
+  .card .value{font-size:24px;font-weight:700;} .card .foot{font-size:11.5px;color:var(--ink-3);margin-top:4px;}
+  h2{font-size:15px;margin:24px 0 4px;} .nota{color:var(--ink-3);font-size:12px;margin:0 0 10px;}
+  .tbl{background:var(--surface);border:1px solid var(--hair);border-radius:10px;overflow:auto;}
+  table{border-collapse:collapse;width:100%;}
+  th{background:var(--surface-2);font-size:11px;color:var(--ink-2);font-weight:600;padding:8px 9px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;}
+  th.g{text-align:center;} th.ini,td.ini{border-left:1px solid var(--hair);}
+  th:first-child,td:first-child{text-align:left;position:sticky;left:0;z-index:1;} td:first-child{background:var(--surface);}
+  td{padding:7px 9px;border-bottom:1px solid var(--hair);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  td small{display:block;font-size:10.5px;color:var(--ink-3);}
+  tr.v{cursor:pointer;} tr.v:hover td{background:#f8fafc;} tr.v:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+  tr.tot td{background:var(--surface-2);font-weight:700;}
+  .si{color:var(--green);font-weight:600;} .no{color:var(--ink-3);} .bl{color:var(--red);font-weight:600;}
+  .tt{font-weight:700;font-size:14px;}
+  tr.det>td{background:#fbfcfd;padding:12px 16px;position:static;} .det table{background:none;} .det td,.det th{background:none!important;position:static!important;}
+    .l{text-align:left!important;white-space:normal;}
+  footer{margin-top:26px;font-size:12px;color:var(--ink-2);line-height:1.7;border-top:1px solid var(--hair);padding-top:14px;}
+  #sup .kp{grid-template-columns:1fr 1fr;margin-bottom:12px;}
+  @media(max-width:1000px){.kp{grid-template-columns:1fr 1fr;}.meta{text-align:left;}body{padding:16px 12px 40px;}}
+</style>
+<link rel="stylesheet" href="../tema-claro.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><div><h1>Premios · Fuerza de venta y supervisores</h1><div class="sub">Cuánto lleva ganado cada uno con el esquema vigente desde el 1/8/2026, y qué le falta para el próximo escalón</div></div><div class="meta" id="meta"></div></header>
+  <div class="controls">
+    <div><label class="lb" for="mes">Mes</label><select id="mes"></select></div>
+    <div><span class="lb">Objetivo</span><span class="seg" id="sObj"><button data-v="ideal">Ideal</button><button data-v="correcto">Correcto</button></span></div>
+    <div id="bVer"><span class="lb">Venta</span><span class="seg" id="sVer"><button data-v="hoy">Al día de hoy</button><button data-v="proy">Proyectada al cierre</button></span></div>
+    <input id="q" type="search" placeholder="Buscar vendedor…" aria-label="Buscar vendedor">
+  </div>
+  <div class="kp" id="kp"></div>
+  <h2>Supervisores</h2><p class="nota">Los dos cobran por el total de la preventa, por eso llevan lo mismo. La cobertura se mide sobre las carteras de los vendedores que trabajan cada empresa.</p>
+  <div class="sup" id="sup"></div>
+  <h2>Vendedores</h2><p class="nota"><span class="si">Verde</span>: cobra. <span class="bl">Rojo</span>: llegó en venta o en cobertura, pero no cumple la llave y no cobra. Gris: no llega al primer escalón. Tocá un vendedor para ver el detalle.</p>
+  <div class="tbl"><table id="tabla"></table></div>
+  <h2 id="hCerca">Los que están más cerca de ganar más</h2><p class="nota">Lo que menos falta, medido contra su objetivo o su cartera. Con la venta y la cobertura de hoy.</p>
+  <div class="tbl"><table id="cerca"></table></div>
+  <footer id="pie"></footer>
+</div>
+<script src="../gate.js"></script>
+<script>
+const EMP=[['softys','Softys'],['ayudin','Ayudín (Clorox)'],['ilolay','Ilolay'],['georgalos','Georgalos'],['cepas','Cepas'],['riosma','Riosma'],['otm','OTM']];
+const EPS=1e-9, $=id=>document.getElementById(id), S={mes:null,obj:'ideal',ver:'hoy',q:'',open:new Set()};
+let D=null;
+const n0=x=>Math.round(x).toLocaleString('es-AR'), pesos=x=>'$'+n0(x);
+const plata=x=>Math.abs(x)>=1e6?'$'+(x/1e6).toLocaleString('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1})+'M':Math.abs(x)>=1e3?'$'+n0(x/1e3)+' mil':pesos(x);
+// se corta hacia abajo: 99,97% no se puede leer como 100% si todavia no paga el escalon
+const pc=x=>x==null?'–':(Math.floor(x*1000+1e-6)/10).toLocaleString('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dm=s=>{const[,m,d]=s.split('-');return `${+d}/${+m}`;};
+const nmes=k=>['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][k.split('-')[1]-1]+' '+k.split('-')[0];
+
+// escalon alcanzado y el siguiente
+function escalon(pasos,x){let a=null,s=null;for(const p of pasos){if(x+EPS>=p[0])a=p;else{s=p;break;}}return{a,s};}
+
+/* Calcula los premios de una persona. p = {venta:{}, obj:{}, comp:{}, cart:{}, vendido, rechazado}; e = esquema del rol; f = factor de proyeccion de la venta */
+function calcular(p,e,f){
+  const it=[];
+  for(const[k,nom]of EMP){
+    const E=e.empresas[k]; if(!E)continue;
+    const obj=p.obj[k]||0; if(obj<=0)continue;
+    const venta=(p.venta[k]||0)*f, av=venta/obj, cart=p.cart[k]||0, comp=p.comp[k]||0, cob=cart?comp/cart:0;
+    const minCob=E.llaveCob?Math.ceil(E.llaveCob*cart-EPS):0, abre=!E.llaveCob||(cart>0&&cob+EPS>=E.llaveCob);
+    const s=escalon(E.pasos,av), bruto=s.a?E.base*s.a[1]:0;
+    const v={k,nom,tipo:'venta',tit:nom+' · venta',obj,real:venta,av,llave:E.llaveCob?`cobertura ${n0(E.llaveCob*100)}%`:null,abre,bruto,monto:abre?bruto:0,bloq:!abre&&bruto>0};
+    if(!abre){ // le falta la llave: con el escalon actual (o el primero) mas los clientes que faltan
+      const th=s.a||s.s; v.sig={monto:E.base*th[1],venta:Math.max(0,th[0]*obj-venta),cli:minCob-comp,a:th[0]};
+    } else if(s.s) v.sig={monto:E.base*s.s[1],venta:s.s[0]*obj-venta,cli:0,a:s.s[0]};
+    if(v.sig)v.esf=Math.max(v.sig.venta/obj,cart?v.sig.cli/cart:0);
+    it.push(v);
+    if(E.pnp){
+      const c=escalon(E.pnp,cob), abreV=av+EPS>=E.llaveVol, br=c.a?c.a[1]:0;
+      const w={k,nom,tipo:'pnp',tit:nom+' · cobertura (PNP)',obj:cart,real:comp,av:cob,llave:`venta ${n0(E.llaveVol*100)}%`,abre:abreV,bruto:br,monto:abreV?br:0,bloq:!abreV&&br>0};
+      const fv=Math.max(0,E.llaveVol*obj-venta);
+      if(!abreV){const th=c.a||c.s; w.sig={monto:th[1],venta:fv,cli:Math.max(0,Math.ceil(th[0]*cart-EPS)-comp),a:th[0]};}
+      else if(c.s) w.sig={monto:c.s[1],venta:0,cli:Math.ceil(c.s[0]*cart-EPS)-comp,a:c.s[0]};
+      if(w.sig)w.esf=Math.max(w.sig.venta/obj,cart?w.sig.cli/cart:1);
+      it.push(w);
+    }
+  }
+  const tv=Object.values(p.venta).reduce((a,b)=>a+b,0)*f, to=p.obj.total||0, at=to?tv/to:0;
+  const t={k:'total',tipo:'total',tit:'Alcance de la venta total',obj:to,real:tv,av:at,abre:true,monto:at+EPS>=1?e.total:0};
+  if(!t.monto){t.sig={monto:e.total,venta:to-tv,cli:0,a:1};t.esf=t.sig.venta/to;} it.push(t);
+  const pr=p.vendido?p.rechazado/p.vendido:null;
+  it.push({k:'rech',tipo:'rech',tit:'Rechazos menores al 2%',obj:p.vendido,real:p.rechazado,av:pr,abre:true,monto:pr!=null&&pr<0.02?e.rechazos:0});
+  return{it,total:it.reduce((a,b)=>a+b.monto,0),bloq:it.reduce((a,b)=>a+(b.bloq?b.bruto:0),0)};
+}
+function personas(M,obj){
+  return M.vendedores.map(v=>{
+    const o=M.objetivos[obj][v.codigo], cart={}; for(const[k]of EMP)cart[k]=v.cartera;
+    return{codigo:v.codigo,nombre:v.nombre,venta:v.venta,obj:o,comp:v.clientes,cart,vendido:v.vendido,rechazado:v.rechazado,esq:(o.ilolay||0)+(o.riosma||0)>0?'vendedor':'sinIlolay'};
+  });
+}
+function equipo(ps){
+  const r={venta:{},obj:{},comp:{},cart:{},vendido:0,rechazado:0};
+  for(const p of ps){
+    for(const k in p.venta)r.venta[k]=(r.venta[k]||0)+p.venta[k];
+    for(const k in p.obj)r.obj[k]=(r.obj[k]||0)+p.obj[k];
+    for(const[k]of EMP)if(p.obj[k]>0){r.comp[k]=(r.comp[k]||0)+(p.comp[k]||0);r.cart[k]=(r.cart[k]||0)+p.cart[k];}
+    r.vendido+=p.vendido;r.rechazado+=p.rechazado;
+  }
+  return r;
+}
+function liquidar(M,obj,f){
+  const ps=personas(M,obj);
+  return{vend:ps.map(p=>({p,...calcular(p,D.esquema[p.esq],f)})),sup:calcular(equipo(ps),D.esquema.supervisor,f)};
+}
+function falta(s){if(!s)return'Escalón máximo';const t=[];if(s.venta>0.5)t.push('vender '+plata(s.venta));if(s.cli>0)t.push(`${s.cli} cliente${s.cli>1?'s':''} más con compra`);return(t.join(' + ')||'ya cumple')+` → ${pesos(s.monto)}`;}
+function detalle(r){
+  return`<table><thead><tr><th class="l">Premio</th><th>Objetivo</th><th>Lleva</th><th>Avance</th><th class="l">Llave</th><th>Gana</th><th class="l">Próximo escalón</th></tr></thead><tbody>`+r.it.map(i=>{
+    const n=i.tipo==='pnp', u=x=>n?n0(x)+' cl.':plata(x);
+    return`<tr><td class="l">${esc(i.tit)}</td><td>${i.tipo==='rech'?'< 2%':u(i.obj)}</td><td>${u(i.real)}</td><td>${pc(i.av)}</td><td class="l">${i.llave?`<span class="${i.abre?'si':'bl'}">${i.abre?'cumple':'no cumple'}</span> ${i.llave}`:'–'}</td><td class="${i.monto?'si':i.bloq?'bl':'no'}">${i.monto?pesos(i.monto):i.bloq?`$0 (pierde ${pesos(i.bruto)})`:'–'}</td><td class="l">${i.tipo==='rech'?(i.monto?'Mantenerse abajo del 2%':'Bajar del 2%'):falta(i.sig)}</td></tr>`;}).join('')+'</tbody></table>';
+}
+function celda(r,k,t,ini){
+  const i=r.it.find(x=>x.k===k&&x.tipo===t), c=ini?' ini':'';
+  if(!i)return`<td class="no${c}">·</td>`;
+  return`<td class="${(i.monto?'si':i.bloq?'bl':'no')+c}">${i.monto?pesos(i.monto):i.bloq?'llave':'–'}<small>${pc(i.av)}</small></td>`;
+}
+function render(){
+  const M=D.meses[S.mes], cerrado=M.habTrans>=M.habTotal; $('bVer').style.display=cerrado?'none':'';
+  const fp=cerrado?1:M.habTotal/M.habTrans, f=S.ver==='proy'?fp:1;
+  document.querySelectorAll('.seg').forEach(s=>s.querySelectorAll('button').forEach(b=>{const on=b.dataset.v===(s.id==='sObj'?S.obj:S.ver);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);}));
+  const L=liquidar(M,S.obj,f), H=liquidar(M,S.obj,1), P=liquidar(M,S.obj,fp), ns=D.supervisores.length;
+  const sv=x=>x.vend.reduce((a,b)=>a+b.total,0);
+  const cobra=L.vend.filter(r=>r.total>0).length, bl=L.vend.reduce((a,b)=>a+b.bloq,0), nb=L.vend.filter(r=>r.bloq>0).length;
+  $('meta').innerHTML=`Datos hasta el <b>${dm(M.corte)}</b> · ${M.habTrans} de ${M.habTotal} días hábiles<br>Actualizado ${new Date(D.generadoEn).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}`;
+  $('kp').innerHTML=[
+    [S.ver==='proy'?'Premios si se cierra a este ritmo':'Premios ganados al día de hoy',pesos(sv(L)+L.sup.total*ns),`vendedores ${pesos(sv(L))} · supervisores ${pesos(L.sup.total*ns)}`],
+    [S.ver==='proy'?'Al día de hoy':'Si se cierra a este ritmo',pesos(S.ver==='proy'?sv(H)+H.sup.total*ns:sv(P)+P.sup.total*ns),S.ver==='proy'?'con la venta que ya está hecha':'venta proyectada, cobertura de hoy'],
+    ['Vendedores que cobran algo',`${cobra} de ${L.vend.length}`,`promedio ${pesos(cobra?sv(L)/cobra:0)} entre los que cobran`],
+    ['Se pierde por no cumplir la llave',pesos(bl),`${nb} vendedores llegaron a algún escalón que no se paga`]
+  ].map(k=>`<div class="card"><div class="label">${k[0]}</div><div class="value">${k[1]}</div><div class="foot">${k[2]}</div></div>`).join('');
+  const es=D.esquema.supervisor;
+  $('sup').innerHTML=`<div class="kp">`+D.supervisores.map(s=>`<div class="card"><div class="label">${esc(s.nombre)}</div><div class="value">${pesos(L.sup.total)}</div><div class="foot">A definir a mano, sin sumar: polinómica Clorox ${pesos(es.polinomica)}${s.cobranzas?` y cobranzas ${pesos(es.cobranzas)}`:''}</div></div>`).join('')+`</div><div class="tbl">${detalle(L.sup)}</div>`;
+  const cols=EMP.map(([k,n])=>({k,n,pnp:!!D.esquema.vendedor.empresas[k].pnp}));
+  let h='<thead><tr><th rowspan="2">Vendedor</th><th rowspan="2">Total</th>'+cols.map(c=>`<th class="g ini" ${c.pnp?'colspan="2"':'rowspan="2"'}>${c.n}</th>`).join('')+'<th rowspan="2" class="ini">Venta total</th><th rowspan="2">Rechazos</th></tr><tr>'+cols.filter(c=>c.pnp).map(()=>'<th class="ini">Venta</th><th style="position:static">PNP</th>').join('')+'</tr></thead><tbody>';
+  const vis=L.vend.filter(r=>(r.p.codigo+' '+r.p.nombre).toLowerCase().includes(S.q)).sort((a,b)=>b.total-a.total||a.p.nombre.localeCompare(b.p.nombre));
+  const nc=4+cols.length+cols.filter(c=>c.pnp).length;
+  for(const r of vis){
+    const op=S.open.has(r.p.codigo);
+    h+=`<tr class="v" tabindex="0" aria-expanded="${op}" data-c="${r.p.codigo}"><td>${op?'▾':'▸'} ${esc(r.p.nombre)}<small>${r.p.codigo.padStart(3,'0')} · ${r.p.cart.softys} clientes${r.p.esq==='sinIlolay'?' · sin Ilolay ni Riosma':''}</small></td><td class="tt">${pesos(r.total)}</td>`+cols.map(c=>celda(r,c.k,'venta',1)+(c.pnp?celda(r,c.k,'pnp'):'')).join('')+celda(r,'total','total',1)+celda(r,'rech','rech')+'</tr>';
+    if(op)h+=`<tr class="det"><td colspan="${nc}">${detalle(r)}<p class="nota" style="margin:8px 0 0">Polinómica Clorox ${pesos(D.esquema[r.p.esq].polinomica)}: a definir a mano, no está sumada.</p></td></tr>`;
+  }
+  const st=(k,t,ini)=>`<td class="${ini?'ini':''}">${pesos(vis.reduce((a,r)=>a+((r.it.find(x=>x.k===k&&x.tipo===t)||{}).monto||0),0))}</td>`;
+  h+=`<tr class="tot"><td>Total</td><td>${pesos(vis.reduce((a,r)=>a+r.total,0))}</td>`+cols.map(c=>st(c.k,'venta',1)+(c.pnp?st(c.k,'pnp'):'')).join('')+st('total','total',1)+st('rech','rech')+'</tr></tbody>';
+  $('tabla').innerHTML=h;
+  const ce=[];for(const r of H.vend)for(const i of r.it)if(i.sig&&i.sig.monto>i.monto&&i.esf<=0.1)ce.push({r,i,g:i.sig.monto-i.monto});
+  ce.sort((a,b)=>a.i.esf-b.i.esf);
+  $('hCerca').style.display=$('cerca').parentNode.style.display=$('hCerca').nextElementSibling.style.display=cerrado?'none':'';
+  $('cerca').innerHTML='<thead><tr><th>Vendedor</th><th class="l">Premio</th><th>Avance hoy</th><th class="l">Le falta</th><th>Suma</th></tr></thead><tbody>'+ce.slice(0,15).map(({r,i,g})=>`<tr><td>${esc(r.p.nombre)}</td><td class="l">${esc(i.tit)}</td><td>${pc(i.av)}</td><td class="l">${falta(i.sig)}</td><td class="si">+${pesos(g)}</td></tr>`).join('')+(ce.length?'':'<tr><td colspan="5">Nadie está a menos de 10% del próximo escalón.</td></tr>')+'</tbody>';
+  $('pie').innerHTML=`<b>Cómo se calcula.</b> Venta con IVA, menos devoluciones, por el vendedor que la cargó, contra su objetivo <b>${S.obj}</b> de cada empresa. No se abre por segmento: se toma el total de la empresa con su escala. <b>PNP</b> es la cobertura: clientes de su cartera que compraron la empresa en el mes. <b>OTM</b> son todas las otras marcas.<br>
+  <b>Llaves.</b> Softys y Ayudín: 65% (supervisores 60%). Ilolay y Georgalos: 30%. La venta paga solo si se cumple esa cobertura, y la cobertura paga solo si se cumple ese avance de venta. Los porcentajes no se redondean para arriba.<br>
+  <b>Venta total</b>: el total del vendedor contra su objetivo total; en los supervisores, el total de la preventa. <b>Rechazos</b>: devoluciones por rechazo sobre su venta del mes.<br>
+  <b>No incluye</b> la polinómica de Clorox, las cobranzas, los concursos, el plus de viáticos ni las excepciones que se aprueban a mano. Objetivos cargados de ${nmes(S.mes)}.`;
+}
+cargarDatos('./data.json',{personal:true}).then(d=>{
+  D=d; const ks=Object.keys(D.meses).sort().reverse(); S.mes=ks[0];
+  $('mes').innerHTML=ks.map(k=>`<option value="${k}">${nmes(k)}</option>`).join('');
+  $('mes').onchange=e=>{S.mes=e.target.value;S.open.clear();render();};
+  $('q').oninput=e=>{S.q=e.target.value.trim().toLowerCase();render();};
+  $('sObj').onclick=e=>{if(e.target.dataset.v){S.obj=e.target.dataset.v;render();}};
+  $('sVer').onclick=e=>{if(e.target.dataset.v){S.ver=e.target.dataset.v;render();}};
+  const tg=e=>{const r=e.target.closest('tr.v');if(!r)return;const c=r.dataset.c;S.open.has(c)?S.open.delete(c):S.open.add(c);render();const n=document.querySelector(`tr.v[data-c="${c}"]`);if(n)n.focus({preventScroll:true});};
+  $('tabla').onclick=tg; $('tabla').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg(e);}};
+  render();
+}).catch(e=>{document.querySelector('.wrap').insertAdjacentHTML('beforeend',`<p>No se pudieron cargar los datos: ${esc(e.message||e)}</p>`);});
+</script>
+</body>
+</html>
