@@ -27,12 +27,39 @@ $ErrorActionPreference = "Stop"
 function Write-Log($m) { Write-Host "$(Get-Date -Format 'HH:mm:ss')  $m" }
 function R2($n) { [math]::Round([double]$n, 2) }
 $INV = [Globalization.CultureInfo]::InvariantCulture
-function Num([string]$s) {
-    if (-not $s) { return 0.0 }
-    $t = $s.Trim() -replace '[\$%\s]', ''
-    if ($t -eq '') { return 0.0 }
-    $t = $t -replace '\.', '' -replace ',', '.'
-    return [double]::Parse($t, $INV)
+# Num y Sumar se llaman cientos de miles de veces: van compiladas porque como funciones de PowerShell
+# tardaban mas de 3 minutos (30/12/2026). Misma cuenta y mismo orden de suma que antes.
+if (-not ("ElebesCalc" -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Collections;
+using System.Globalization;
+using System.Text;
+public class ElebesAcum {
+    public double venta, sinIva, gan, cant, desc, cobrado;
+    public string rubro;
+    public Hashtable tickets = new Hashtable(StringComparer.CurrentCultureIgnoreCase);
+}
+public static class ElebesCalc {
+    // "1.234,56", "$ 10" o "5 %" -> double; vacio = 0
+    public static double Num(string s) {
+        if (string.IsNullOrEmpty(s)) return 0.0;
+        StringBuilder b = new StringBuilder(s.Length);
+        foreach (char c in s) {
+            if (c == '$' || c == '%' || c == '.' || char.IsWhiteSpace(c)) continue;
+            b.Append(c == ',' ? '.' : c);
+        }
+        if (b.Length == 0) return 0.0;
+        return double.Parse(b.ToString(), CultureInfo.InvariantCulture);
+    }
+    public static ElebesAcum Sumar(Hashtable tabla, string clave, double venta, double sinIva, double gan, double cant, double desc, double cobrado) {
+        ElebesAcum e = (ElebesAcum)tabla[clave];
+        if (e == null) { e = new ElebesAcum(); tabla[clave] = e; }
+        e.venta += venta; e.sinIva += sinIva; e.gan += gan; e.cant += cant; e.desc += desc; e.cobrado += cobrado;
+        return e;
+    }
+}
+'@
 }
 function Fecha([string]$s) { [datetime]::ParseExact($s.Trim().Substring(0, 10), "dd/MM/yyyy", $INV) }
 
@@ -74,15 +101,10 @@ $renglones = foreach ($p in $porArchivo) { $p.Filas | Where-Object { $duenoDia[$
 Write-Log "Renglones unicos: $(@($renglones).Count)"
 
 # --- 2. Agregar por mes ---
-function Sumar($tabla, [string]$clave, [double]$venta, [double]$sinIva, [double]$gan, [double]$cant, [double]$desc = 0, [double]$cobrado = 0) {
-    if (-not $tabla.ContainsKey($clave)) { $tabla[$clave] = @{ venta = 0.0; sinIva = 0.0; gan = 0.0; cant = 0.0; desc = 0.0; cobrado = 0.0; tickets = @{} } }
-    $e = $tabla[$clave]; $e.venta += $venta; $e.sinIva += $sinIva; $e.gan += $gan; $e.cant += $cant; $e.desc += $desc; $e.cobrado += $cobrado
-    return $e
-}
 # Alicuota de IVA de cada producto, tomada de sus comprobantes fiscales (A/B), para corregir los X.
 $tasaIva = @{}
 foreach ($r in $renglones) {
-    $ci = Num $r.'Total Con Iva'; $si = Num $r.'Total Sin IVA'
+    $ci = [ElebesCalc]::Num($r.'Total Con Iva'); $si = [ElebesCalc]::Num($r.'Total Sin IVA')
     if ($si -ne 0 -and [math]::Abs($ci / $si - 1) -gt 0.01) { $tasaIva[[string]$r.'Código Producto'] = [math]::Round($ci / $si - 1, 3) }
 }
 $meses = @{}
@@ -97,7 +119,7 @@ foreach ($r in $renglones) {
     $m = $meses[$mk]
     $esNC = $r.Comprobante -match '^NC'
     $signo = 1.0
-    $venta = Num $r.'Total Con Iva'; $sinIva = Num $r.'Total Sin IVA'; $costo = Num $r.'Costo Total'; $gan = Num $r.Ganancia; $cant = Num $r.Cantidad
+    $venta = [ElebesCalc]::Num($r.'Total Con Iva'); $sinIva = [ElebesCalc]::Num($r.'Total Sin IVA'); $costo = [ElebesCalc]::Num($r.'Costo Total'); $gan = [ElebesCalc]::Num($r.Ganancia); $cant = [ElebesCalc]::Num($r.Cantidad)
     # Comprobantes X (no fiscales): Dux informa "Total Sin IVA" = "Total Con Iva" y la ganancia sale contra el
     # precio con IVA, mientras que el costo es sin IVA. Se saca el IVA con la alicuota del producto (21% si no se conoce).
     if ($venta -ne 0 -and [math]::Abs($venta - $sinIva) -lt 0.01) {
@@ -109,9 +131,9 @@ foreach ($r in $renglones) {
     # Descuento en $ = precio de lista x cantidad x % desc. (sin IVA; da igual a lista - "Total Sin IVA").
     # Las notas de credito no suman descuento: son correcciones posteriores.
     $desc = 0.0
-    if (-not $esNC) { $desc = (Num $r.'Precio Uni') * $cant * (Num $r.'% Desc.') / 100 }
+    if (-not $esNC) { $desc = [ElebesCalc]::Num($r.'Precio Uni') * $cant * [ElebesCalc]::Num($r.'% Desc.') / 100 }
     # Plata que ingreso con la venta: Dux la reparte en efectivo / tarjeta / cheque / cuenta (Mercado Pago entra por "Cuenta").
-    $ef = (Num $r.'Cobro Efectivo') * $signo; $cu = (Num $r.'Cobro Cuenta') * $signo; $tj = (Num $r.'Cobro Tarjeta') * $signo; $ch = (Num $r.'Cobro Cheque') * $signo
+    $ef = [ElebesCalc]::Num($r.'Cobro Efectivo') * $signo; $cu = [ElebesCalc]::Num($r.'Cobro Cuenta') * $signo; $tj = [ElebesCalc]::Num($r.'Cobro Tarjeta') * $signo; $ch = [ElebesCalc]::Num($r.'Cobro Cheque') * $signo
     $cobrado = $ef + $cu + $tj + $ch
     if ($fecha -lt $m.desde) { $m.desde = $fecha }; if ($fecha -gt $m.hasta) { $m.hasta = $fecha }
     $m.venta += $venta; $m.sinIva += $sinIva; $m.costo += $costo; $m.gan += $gan; $m.cant += $cant
@@ -128,21 +150,21 @@ foreach ($r in $renglones) {
         }
         $m.sinCobrar[$tk].venta += $venta; $m.sinCobrar[$tk].cobrado += $cobrado
     }
-    $dia = Sumar $m.dias $fecha.ToString("yyyy-MM-dd") $venta $sinIva $gan $cant $desc $cobrado
+    $dia = [ElebesCalc]::Sumar($m.dias, $fecha.ToString("yyyy-MM-dd"), $venta, $sinIva, $gan, $cant, $desc, $cobrado)
     $hora = 0; if ($r.'Fecha Registro' -match ' (\d{1,2}):') { $hora = [int]$Matches[1] }
-    $h = Sumar $m.horas ([string]$hora) $venta $sinIva $gan $cant $desc $cobrado
+    $h = [ElebesCalc]::Sumar($m.horas, ([string]$hora), $venta, $sinIva, $gan, $cant, $desc, $cobrado)
     $rub = if ($r.Rubro) { $r.Rubro } else { "SIN RUBRO" }
     $sr = if ($r.'Sub Rubro') { $r.'Sub Rubro' } else { "SIN SUBRUBRO" }
-    $null = Sumar $m.rubros $rub $venta $sinIva $gan $cant $desc $cobrado
-    $null = Sumar $m.sub ($rub + "|" + $sr) $venta $sinIva $gan $cant $desc $cobrado
+    $null = [ElebesCalc]::Sumar($m.rubros, $rub, $venta, $sinIva, $gan, $cant, $desc, $cobrado)
+    $null = [ElebesCalc]::Sumar($m.sub, ($rub + "|" + $sr), $venta, $sinIva, $gan, $cant, $desc, $cobrado)
     $pk = $r.'Código Producto' + "|" + $r.Producto
-    $pr = Sumar $m.prods $pk $venta $sinIva $gan $cant $desc $cobrado
+    $pr = [ElebesCalc]::Sumar($m.prods, $pk, $venta, $sinIva, $gan, $cant, $desc, $cobrado)
     $pr.rubro = $rub
     $marca = if ($r.Marca) { $r.Marca } else { "SIN MARCA" }
-    $null = Sumar $m.marcas $marca $venta $sinIva $gan $cant $desc $cobrado
+    $null = [ElebesCalc]::Sumar($m.marcas, $marca, $venta, $sinIva, $gan, $cant, $desc, $cobrado)
     $pago = if ($r.'Forma Pago') { $r.'Forma Pago' } elseif ([math]::Abs($cobrado) -lt 0.01) { "SIN COBRAR" } else { "SIN DATO" }
-    $pg = Sumar $m.pagos $pago $venta $sinIva $gan $cant $desc $cobrado
-    $vd = Sumar $m.vend $(if ($r.Vendedor) { $r.Vendedor } else { "SIN VENDEDOR" }) $venta $sinIva $gan $cant $desc $cobrado
+    $pg = [ElebesCalc]::Sumar($m.pagos, $pago, $venta, $sinIva, $gan, $cant, $desc, $cobrado)
+    $vd = [ElebesCalc]::Sumar($m.vend, $(if ($r.Vendedor) { $r.Vendedor } else { "SIN VENDEDOR" }), $venta, $sinIva, $gan, $cant, $desc, $cobrado)
     if (-not $esNC) {
         $m.tickets[$tk] = 1; $dia.tickets[$tk] = 1; $h.tickets[$tk] = 1; $pg.tickets[$tk] = 1; $vd.tickets[$tk] = 1
         if ($desc -gt 0) { $m.ticketsDesc[$tk] = 1; $m.renglonesDesc++ }
